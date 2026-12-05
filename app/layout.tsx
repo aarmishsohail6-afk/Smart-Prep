@@ -29,10 +29,11 @@ const spaceMono = Space_Mono({
 
 const newsreader = Newsreader({
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["300", "400"],
   style: ["normal", "italic"],
   display: "swap",
   preload: true,
+  adjustFontFallback: false,
   variable: "--font-newsreader",
 });
 
