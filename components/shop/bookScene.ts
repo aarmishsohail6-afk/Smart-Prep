@@ -1,18 +1,44 @@
 // Shared helper: draws copies of /models/book.glb (with the cover art) into one canvas.
 // Same camera/lighting approach as BookArcHero (CSS-style 1100px perspective).
+//
+// shelf  - books stand spine-forward on a board; hovering one slides its neighbours
+//          apart and brings it to the very front, never leaving the shelf line.
+// scroll - one book whose turn is driven from outside (0 = spine to the viewer,
+//          1 = front cover facing the viewer).
+
 export interface SceneItem {
   cover?: string;
 }
+
+/** Where a 3D book is on screen, and a way to hide the real one while a flying copy is shown. */
+export interface BookOrigin {
+  rect: () => { left: number; top: number; width: number; height: number };
+  hide: (hidden: boolean) => void;
+}
+
+export interface SceneController {
+  dispose: () => void;
+  originFor: (index: number) => BookOrigin;
+}
+
+export interface TipInfo {
+  index: number;
+  /** pixels inside the stage */
+  x: number;
+  y: number;
+}
+
 interface MountOpts {
   canvas: HTMLCanvasElement;
   stage: HTMLElement;
   items: SceneItem[];
-  mode: "shelf" | "spin";
-  onPick?: (index: number) => void;
-  onHover?: (index: number) => void;
+  mode: "shelf" | "scroll";
+  onPick?: (index: number, origin: BookOrigin) => void;
+  onTip?: (tip: TipInfo | null) => void;
+  getProgress?: () => number;
 }
 
-export async function mountBooks(o: MountOpts): Promise<() => void> {
+export async function mountBooks(o: MountOpts): Promise<SceneController> {
   const THREE = await import("three");
   const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
   const { RoomEnvironment } = await import("three/examples/jsm/environments/RoomEnvironment.js");
@@ -21,8 +47,10 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
   const N = items.length;
   const MR = 0.708;
   const PERSP = 1100;
+  const SHELF_LIP = 22; // board top sits this far above the stage bottom (see .bs-board)
   const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const rad = (d: number) => (d * Math.PI) / 180;
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -39,6 +67,7 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
   scene.add(fill);
   const cam = new THREE.PerspectiveCamera();
   cam.position.z = PERSP;
+  cam.updateMatrixWorld();
 
   const gltf = await new GLTFLoader().loadAsync("/models/book.glb");
   const model = gltf.scene;
@@ -48,10 +77,13 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
 
   const texLoader = new THREE.TextureLoader();
   const texCache = new Map<string, import("three").Texture>();
+  const hidden: boolean[] = new Array(N).fill(false);
   const groups = items.map((it) => {
     const g = new THREE.Group();
+    g.rotation.order = "ZYX"; // spin about the vertical first, then lean in the screen plane
     const m = model.clone(true);
-    m.position.sub(ctr);
+    // shelf books pivot on their bottom edge so they always stand on the board
+    m.position.set(-ctr.x, mode === "shelf" ? -(ctr.y - hgt / 2) : -ctr.y, -ctr.z);
     g.add(m);
     m.traverse((obj) => {
       const mesh = obj as import("three").Mesh;
@@ -83,7 +115,7 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
     return g;
   });
 
-  let W = 0, H = 0, dpr = 0;
+  let W = 0, H = 0, dpr = 0, OY = 0;
   const fit = () => {
     const w = stage.clientWidth || 600;
     const h = stage.clientHeight || 300;
@@ -92,15 +124,40 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
     W = w; H = h; dpr = d;
     renderer.setPixelRatio(d);
     renderer.setSize(w, h, false);
-    const oy = mode === "shelf" ? h - 22 - clamp(h / 1.45, 140, 240) / 2 : h / 2;
+    // shelf: the horizon sits on the board, so a book's bottom edge stays on the shelf line
+    // whatever its depth. scroll: horizon through the middle.
+    OY = mode === "shelf" ? h - SHELF_LIP : h / 2;
     const n = 100, ox = w / 2;
     cam.projectionMatrix.makePerspective(
-      (-ox * n) / PERSP, ((w - ox) * n) / PERSP, (oy * n) / PERSP, (-(h - oy) * n) / PERSP, n, 4000
+      (-ox * n) / PERSP, ((w - ox) * n) / PERSP, (OY * n) / PERSP, (-(h - OY) * n) / PERSP, n, 4000
     );
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   };
   fit();
   window.addEventListener("resize", fit);
+
+  // screen rectangle of a book, relative to the canvas
+  const corner = new THREE.Vector3();
+  const bb = new THREE.Box3();
+  const localRect = (g: import("three").Group) => {
+    g.updateMatrixWorld(true);
+    bb.setFromObject(g);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < 8; k++) {
+      corner.set(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z).project(cam);
+      const sx = ((corner.x + 1) / 2) * W, sy = ((1 - corner.y) / 2) * H;
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+    }
+    return { x0, y0, x1, y1 };
+  };
+  const originFor = (i: number): BookOrigin => ({
+    rect: () => {
+      const r = localRect(groups[i]);
+      const c = canvas.getBoundingClientRect();
+      return { left: c.left + r.x0, top: c.top + r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 };
+    },
+    hide: (h) => { hidden[i] = h; groups[i].visible = !h; },
+  });
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -108,39 +165,28 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, cam);
-    const hit = ray.intersectObjects(groups, true)[0];
+    const hit = ray.intersectObjects(groups.filter((_, k) => !hidden[k]), true)[0];
     if (!hit) return -1;
     let obj: import("three").Object3D | null = hit.object;
     while (obj && !groups.includes(obj as import("three").Group)) obj = obj.parent;
     return obj ? groups.indexOf(obj as import("three").Group) : -1;
   };
 
-  // shelf hover state / spin state
+  // shelf hover state
   const hov = new Array(N).fill(0);
   let target = -1;
-  let ang = -24, vel = 0, drag = false, lx = 0;
-  const down = (e: PointerEvent) => {
-    if (mode !== "spin") return;
-    drag = true; lx = e.clientX;
-    try { canvas.setPointerCapture(e.pointerId); } catch {}
-    canvas.style.cursor = "grabbing";
-  };
   const move = (e: PointerEvent) => {
-    if (mode === "spin") {
-      if (drag) { vel = (e.clientX - lx) * 0.4; ang += vel; lx = e.clientX; }
-      return;
-    }
+    if (mode !== "shelf") return;
     const i = pick(e);
-    if (i !== target) { target = i; o.onHover?.(i); }
+    target = i;
     canvas.style.cursor = i >= 0 ? "pointer" : "default";
   };
   const up = (e: PointerEvent) => {
-    if (mode === "spin") { drag = false; canvas.style.cursor = "grab"; return; }
+    if (mode !== "shelf") return;
     const i = pick(e);
-    if (i >= 0) o.onPick?.(i);
+    if (i >= 0) o.onPick?.(i, originFor(i));
   };
   const leave = () => { target = -1; };
-  canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointerleave", leave);
@@ -152,6 +198,7 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
   let rafId = 0;
   let last = performance.now();
   let alive = true;
+  let tipKey = "";
   const frame = (now: number) => {
     if (!alive) return;
     rafId = requestAnimationFrame(frame);
@@ -159,40 +206,68 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
     last = now;
     if (!visible) return;
     fit();
-    if (mode === "spin") {
+
+    if (mode === "scroll") {
       const BH = H / 1.12;
-      if (!drag) { vel *= 0.95; ang += vel + (!reduced && Math.abs(vel) < 0.05 ? 6 * dt : 0); }
-      groups[0].position.set(0, 0, 0);
-      groups[0].rotation.y = rad(ang);
-      groups[0].scale.setScalar(BH / hgt);
+      const p = clamp(o.getProgress ? o.getProgress() : 1);
+      const e = ease(clamp(p / 0.9));
+      const g = groups[0];
+      g.position.set(0, 0, 0);
+      g.rotation.set(0, rad(90 + (-12 - 90) * e), 0);
+      g.scale.setScalar(BH / hgt);
+      g.visible = !hidden[0];
     } else {
-      const BH = clamp(H / 1.45, 140, 240);
-      const step = BH * 0.26;
+      const BH = clamp((H - SHELF_LIP) / 1.5, 130, 230);
+      const rest = BH * 0.36; // resting slot: the spine-forward book plus a small gap
+      const open = BH * 0.74; // hovered slot: a front-facing cover plus a small gap
+      let acc = BH * 0.12;
       groups.forEach((g, i) => {
         const goal = target === i ? 1 : 0;
-        hov[i] = reduced ? goal : hov[i] + (goal - hov[i]) * (1 - Math.exp(-dt * 4.5));
-        const e = hov[i];
-        const s = 0.95 + ((i * 7) % 5) / 100;
-        const x = BH * 0.35 + i * step - W / 2;
-        g.position.set(x, e * 0.12 * BH, e * 0.32 * BH);
-        g.rotation.set(0, rad(66 + (14 - 66) * e), i === 2 ? rad(-5) * (1 - e) : 0);
+        hov[i] = reduced ? goal : hov[i] + (goal - hov[i]) * (1 - Math.exp(-dt * 5));
+        if (Math.abs(goal - hov[i]) < 0.001) hov[i] = goal;
+        const e = ease(hov[i]);
+        const width = rest + (open - rest) * e; // neighbours make room instead of being overlapped
+        const cx = acc + width / 2;
+        acc += width;
+        const s = 0.96 + ((i * 7) % 5) / 100;
+        // y stays 0: the book never leaves the shelf. Pulled-out books come forward in z only,
+        // which puts them in front of everything else in the depth buffer.
+        g.position.set(cx - W / 2, 0, e * 0.28 * BH);
+        g.rotation.set(0, rad(66 + (14 - 66) * e), i === N - 1 ? rad(-3) * (1 - e) : 0);
         g.scale.setScalar((BH * s) / hgt);
+        g.visible = !hidden[i];
       });
+
+      // tooltip follows the hovered book
+      if (o.onTip) {
+        const t = target;
+        if (t >= 0 && hov[t] > 0.35 && !hidden[t]) {
+          const r = localRect(groups[t]);
+          const x = Math.round((r.x0 + r.x1) / 2), y = Math.round(r.y0);
+          const k = `${t}:${x}:${y}`;
+          if (k !== tipKey) { tipKey = k; o.onTip({ index: t, x, y }); }
+        } else if (tipKey !== "") {
+          tipKey = "";
+          o.onTip(null);
+        }
+      }
     }
     renderer.render(scene, cam);
   };
   rafId = requestAnimationFrame(frame);
 
-  return () => {
-    alive = false;
-    cancelAnimationFrame(rafId);
-    window.removeEventListener("resize", fit);
-    canvas.removeEventListener("pointerdown", down);
-    canvas.removeEventListener("pointermove", move);
-    canvas.removeEventListener("pointerup", up);
-    canvas.removeEventListener("pointerleave", leave);
-    io.disconnect();
-    pmrem.dispose();
-    renderer.dispose();
+  return {
+    originFor,
+    dispose: () => {
+      alive = false;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", fit);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", up);
+      canvas.removeEventListener("pointerleave", leave);
+      io.disconnect();
+      pmrem.dispose();
+      renderer.dispose();
+    },
   };
 }

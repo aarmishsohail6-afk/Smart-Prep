@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, ShoppingBag, Sparkles } from "lucide-react";
 import BookArcHero from "@/components/shop/BookArcHero";
-import OpenBookModal, { BookshopItem } from "@/components/shop/OpenBookModal";
+import OpenBookModal, { type BookOrigin, type BookshopItem } from "@/components/shop/OpenBookModal";
 import BookShelves from "@/components/shop/BookShelves";
 import CustomerPick from "@/components/shop/CustomerPick";
 import VisitSection from "@/components/shop/VisitSection";
@@ -249,7 +249,8 @@ function mapProductToBook(product: ApiProduct, idx: number): BookshopItem {
 export default function BookshopHome() {
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [, setCategories] = useState<ApiCategory[]>([]);
-  const [readerBook, setReaderBook] = useState<BookshopItem | null>(null);
+  const [reader, setReader] = useState<{ book: BookshopItem; origin: BookOrigin | null } | null>(null);
+  const openReader = (book: BookshopItem, origin?: BookOrigin) => setReader({ book, origin: origin ?? null });
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -336,16 +337,16 @@ export default function BookshopHome() {
   return (
     <>
       {/* 1. Interactive 3D Book Arc Hero */}
-      <BookArcHero books={heroBooks} onOpenBook={setReaderBook} />
+      <BookArcHero books={heroBooks} onOpenBook={openReader} />
 
       {/* Oak shelf ledge */}
       <div className="oak-ledge" aria-hidden="true" />
 
       {/* 2. Shelf by shelf: Past Papers, Notes, SLOs (3D books) */}
-      <BookShelves onOpenBook={setReaderBook} />
+      <BookShelves onOpenBook={openReader} />
 
       {/* 2b. Customer review pick */}
-      <CustomerPick onOpenBook={setReaderBook} />
+      <CustomerPick onOpenBook={openReader} />
 
       {/* 3. Selected Editions Grid */}
       <section
@@ -435,7 +436,7 @@ export default function BookshopHome() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setReaderBook(book)}
+                      onClick={() => openReader(book)}
                       className="icon-btn-paper"
                       aria-label={`Preview ${book.title}`}
                       title="Open book preview"
@@ -611,7 +612,7 @@ export default function BookshopHome() {
       </section>
 
       {/* Open Book Reader Modal */}
-      <OpenBookModal book={readerBook} onClose={() => setReaderBook(null)} />
+      <OpenBookModal book={reader?.book ?? null} origin={reader?.origin} onClose={() => setReader(null)} />
     </>
   );
 }

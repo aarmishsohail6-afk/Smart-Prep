@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import BookStage from "@/components/shop/BookStage";
-import type { BookshopItem } from "@/components/shop/OpenBookModal";
+import type { BookOrigin, BookshopItem } from "@/components/shop/OpenBookModal";
 
 const COVERS = ["/images/covers/physics.jpg", "/images/covers/english.jpg", "/images/covers/urdu.jpg"];
 const SUBJECTS = ["Physics", "Chemistry", "Biology", "Computer Science", "Pak Studies"];
@@ -30,7 +30,7 @@ function toItem(kind: string, subject: string, i: number, cover: string, price: 
   };
 }
 
-export default function BookShelves({ onOpenBook }: { onOpenBook: (b: BookshopItem) => void }) {
+export default function BookShelves({ onOpenBook }: { onOpenBook: (b: BookshopItem, origin?: BookOrigin) => void }) {
   const rows = useMemo(
     () =>
       SHELVES.map((s) => {
@@ -61,7 +61,8 @@ export default function BookShelves({ onOpenBook }: { onOpenBook: (b: BookshopIt
               mode="shelf"
               items={r.items}
               labels={r.books.map((b) => b.title)}
-              onPick={(i) => onOpenBook(r.books[i])}
+              tips={r.books.map((b) => ({ eyebrow: b.board, title: b.title, meta: `Rs ${b.price.toLocaleString()}` }))}
+              onPick={(i, origin) => onOpenBook(r.books[i], origin)}
             />
           </div>
         ))}

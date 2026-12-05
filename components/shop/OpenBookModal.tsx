@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X, ShoppingBag, Check } from "lucide-react";
 import { useCartStore } from "@/store/cart";
 import { useUIStore } from "@/store/ui";
+import type { BookOrigin } from "@/components/shop/bookScene";
+
+export type { BookOrigin };
 
 export interface BookshopItem {
   id: string;
@@ -23,6 +26,8 @@ export interface BookshopItem {
 
 interface OpenBookModalProps {
   book: BookshopItem | null;
+  /** the on-screen book this one flew out of (its real 3D copy stays hidden while the reader is up) */
+  origin?: BookOrigin | null;
   onClose: () => void;
 }
 
@@ -32,36 +37,127 @@ const FORMATS = [
   { id: "bundle", label: "Print + Annotated PDF", mult: 1.3 },
 ];
 
-export default function OpenBookModal({ book, onClose }: OpenBookModalProps) {
+const FLY = "transform 0.9s cubic-bezier(0.6, 0, 0.2, 1), opacity 0.9s cubic-bezier(0.6, 0, 0.2, 1)";
+
+export default function OpenBookModal({ book, origin, onClose }: OpenBookModalProps) {
   const [format, setFormat] = useState("paperback");
   const [added, setAdded] = useState(false);
+  const [on, setOn] = useState(false); // backdrop + book mounted in view
+  const [open, setOpen] = useState(false); // cover swung open
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useUIStore((s) => s.openCart);
+
+  const flyRef = useRef<HTMLDivElement>(null);
+  const coverRef = useRef<HTMLDivElement>(null);
+  const timers = useRef<number[]>([]);
+  const closing = useRef(false);
+  const originRef = useRef<BookOrigin | null | undefined>(origin);
+  originRef.current = origin;
+  const later = (fn: () => void, ms: number) => {
+    timers.current.push(window.setTimeout(fn, ms));
+  };
+  const clearTimers = () => {
+    timers.current.forEach((t) => window.clearTimeout(t));
+    timers.current = [];
+  };
 
   useEffect(() => {
     setFormat("paperback");
     setAdded(false);
   }, [book?.id]);
 
+  // transform that puts the (closed, centred) book exactly over the shelf book's rectangle
+  const flipTo = useCallback((): string | null => {
+    const fly = flyRef.current;
+    const cover = coverRef.current;
+    const o = originRef.current;
+    if (!fly || !cover || !o) return null;
+    const prev = fly.style.transform;
+    fly.style.transform = "none";
+    const c = cover.getBoundingClientRect();
+    fly.style.transform = prev;
+    if (!c.width || !c.height) return null;
+    const r = o.rect();
+    if (!r.width || !r.height) return null;
+    const s = Math.max(0.05, r.height / c.height);
+    const dx = r.left + r.width / 2 - (c.left + c.width / 2);
+    const dy = r.top + r.height / 2 - (c.top + c.height / 2);
+    return `translate(${dx}px, ${dy}px) scale(${s})`;
+  }, []);
+
+  // ---- open: the real book hides, the reader book takes its place and flies to centre
+  useLayoutEffect(() => {
+    clearTimers();
+    closing.current = false;
+    setOn(false);
+    setOpen(false);
+    if (!book) return;
+    const fly = flyRef.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    originRef.current?.hide(true);
+    if (reduced || !fly) {
+      setOn(true);
+      setOpen(true);
+      return;
+    }
+    const from = flipTo();
+    fly.style.transition = "none";
+    fly.style.transform = from ?? "translateY(36px) scale(0.84)";
+    fly.style.opacity = from ? "1" : "0";
+    void fly.offsetWidth; // commit the start pose
+    const r1 = requestAnimationFrame(() => {
+      setOn(true);
+      fly.style.transition = FLY;
+      fly.style.transform = "none";
+      fly.style.opacity = "1";
+      later(() => setOpen(true), from ? 650 : 350);
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      clearTimers();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book?.id]);
+
+  // ---- close: cover shuts, then the book flies back into its empty slot, then it is un-hidden
+  const requestClose = useCallback(
+    (after?: () => void) => {
+      if (closing.current) return;
+      closing.current = true;
+      clearTimers();
+      const fly = flyRef.current;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const finish = () => {
+        originRef.current?.hide(false);
+        onClose();
+        after?.();
+      };
+      if (reduced || !fly) return finish();
+      setOpen(false); // beat 1: cover swings shut (1.1s)
+      later(() => {
+        // beat 2: land on the shelf slot
+        const to = flipTo();
+        setOn(false);
+        fly.style.transition = FLY;
+        fly.style.transform = to ?? "translateY(36px) scale(0.84)";
+        if (!to) fly.style.opacity = "0";
+        later(finish, 880); // beat 3: un-hide the real book
+      }, open ? 950 : 150);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [onClose, flipTo, open]
+  );
+
   useEffect(() => {
     if (!book) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") requestClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [book, onClose]);
+  }, [book, requestClose]);
 
-  // Cover swing: the closed cover hinges open from the spine (desktop spread only)
-  const [swung, setSwung] = useState(false);
-  useEffect(() => {
-    setSwung(false);
-    if (!book) return;
-    let r2 = 0;
-    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setSwung(true)); });
-    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book?.id]);
+  useEffect(() => () => clearTimers(), []);
 
   if (!book) return null;
 
@@ -80,155 +176,53 @@ export default function OpenBookModal({ book, onClose }: OpenBookModalProps) {
       stock: book.stock ?? 25,
     });
     setAdded(true);
-    setTimeout(() => {
-      onClose();
-      openCart();
-    }, 350);
+    later(() => requestClose(() => openCart()), 450);
   };
+
+  const up = (d: number) => ({ ["--d" as string]: `${d}s` });
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6"
-      style={{
-        background: "rgba(42, 37, 33, 0.52)",
-        backdropFilter: "blur(6px)",
-      }}
-      onClick={onClose}
+      className={`reader${on ? " is-on" : ""}${open ? " is-open" : ""}`}
+      onClick={() => requestClose()}
       role="dialog"
       aria-modal="true"
       aria-label={book.title}
     >
-      <div
-        className="w-full max-w-4xl overflow-hidden grid grid-cols-1 md:grid-cols-2 relative"
-        style={{
-          background: "var(--page)",
-          color: "var(--ink)",
-          borderRadius: "16px",
-          border: "1px solid var(--line)",
-          boxShadow: "0 36px 80px -24px rgba(var(--shadow-warm), 0.5)",
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          requestClose();
         }}
-        onClick={(e) => e.stopPropagation()}
+        className="icon-btn-paper ob-x"
+        aria-label="Close reader preview"
       >
-        <div
-          aria-hidden="true"
-          className="ob-swing hidden md:flex"
-          style={{
-            position: "absolute", top: 0, left: "50%", width: "50%", height: "100%", zIndex: 5, pointerEvents: "none",
-            transformOrigin: "0 50%", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
-            transform: `perspective(2600px) rotateY(${swung ? -170 : 0}deg)`,
-            transition: "transform 1.1s var(--ease-io)",
-            background: book.image ? `${book.spineColor} url(${book.image}) center/cover` : book.spineColor,
-            boxShadow: "inset 8px 0 14px -6px rgba(0,0,0,0.35)",
-          }}
-        />
-        {/* Left page: Specimen spread */}
-        <div
-          className="p-6 sm:p-8 flex flex-col justify-between relative"
-          style={{
-            background:
-              "linear-gradient(135deg, var(--paper-bg) 0%, var(--page) 100%)",
-            borderRight: "1px solid var(--line)",
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <span className="eyebrow">Specimen Spread</span>
-            <span className="cap" style={{ color: "var(--dim)" }}>
-              {book.pages || 240} pages
-            </span>
-          </div>
+        <X className="w-4 h-4" />
+      </button>
 
-          <div className="my-6 flex items-center gap-5">
-            {/* Tactile Spine + Cover Preview */}
-            <div
-              className="w-28 h-40 rounded-r-md shrink-0 flex flex-col justify-between p-3 relative overflow-hidden"
-              style={{
-                background: book.spineColor || "var(--spine-default)",
-                color: "var(--spine-ink)",
-                boxShadow:
-                  "inset 8px 0 14px rgba(42,37,33,0.22), 10px 14px 26px -12px rgba(70,48,25,0.45)",
-              }}
-            >
-              <span className="text-[9px] uppercase tracking-[0.18em] opacity-80">
-                {book.board}
-              </span>
-              <span
-                className="serif text-sm leading-tight"
-                style={{ color: "var(--spine-ink)" }}
-              >
-                {book.title}
-              </span>
-              <span className="text-[9px] opacity-75">Smart Prep</span>
-            </div>
+      <div ref={flyRef} className="ob-fly" onClick={(e) => e.stopPropagation()}>
+        <div className="ob-book">
+          {/* Right page: the reading page */}
+          <div className="ob-right">
+            <p className="eyebrow ob-up" style={up(0.45)}>{book.board}</p>
+            <h3 className="ob-title ob-up" style={up(0.52)}>{book.title}</h3>
+            <p className="ob-sub ob-up" style={up(0.58)}>{book.subtitle}</p>
+            <p className="ob-line ob-up" style={up(0.66)}>{book.excerpt}</p>
 
-            <div className="space-y-2">
-              <p className="cap" style={{ color: "var(--dim)" }}>
-                Inside this edition
-              </p>
-              <ul className="space-y-1.5 text-xs" style={{ color: "var(--ink)" }}>
-                {book.toc.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span
-                      className="mono text-[11px]"
-                      style={{ color: "var(--accent)" }}
-                    >
-                      0{idx + 1}
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+            {/* shown only where the inside cover isn't (small screens) */}
+            <ul className="ob-toc ob-toc-m ob-up" style={up(0.72)}>
+              {book.toc.map((item, idx) => (
+                <li key={idx}>
+                  <span className="mono">0{idx + 1}</span>
+                  {item}
+                </li>
+              ))}
+            </ul>
 
-          <blockquote
-            className="serif italic text-base leading-relaxed p-4 rounded-lg"
-            style={{
-              background: "var(--page)",
-              border: "1px solid var(--line)",
-              color: "var(--ink)",
-            }}
-          >
-            “{book.excerpt}”
-          </blockquote>
-        </div>
-
-        {/* Right page: Order & Format */}
-        <div className="p-6 sm:p-8 flex flex-col justify-between relative">
-          <button
-            type="button"
-            onClick={onClose}
-            className="icon-btn-paper absolute top-5 right-5"
-            aria-label="Close reader preview"
-          >
-            <X className="w-4 h-4" />
-          </button>
-
-          <div className="space-y-5 pr-8">
-            <div>
-              <p className="eyebrow">{book.board}</p>
-              <h3
-                className="serif mt-2"
-                style={{
-                  fontSize: "clamp(26px, 2.8vw, 34px)",
-                  lineHeight: 1.08,
-                  letterSpacing: "-0.02em",
-                }}
-              >
-                {book.title}
-              </h3>
-              <p className="mt-2 text-sm" style={{ color: "var(--dim)" }}>
-                {book.subtitle}
-              </p>
-            </div>
-
-            <div
-              className="pt-4 border-t"
-              style={{ borderColor: "var(--line)" }}
-            >
-              <p className="cap mb-2.5" style={{ color: "var(--dim)" }}>
-                Binding &amp; Format
-              </p>
-              <div className="flex flex-wrap gap-2">
+            <div className="ob-up" style={up(0.78)}>
+              <p className="ob-cap">Binding &amp; format</p>
+              <div className="ob-pills">
                 {FORMATS.map((f) => {
                   const active = f.id === format;
                   return (
@@ -236,12 +230,7 @@ export default function OpenBookModal({ book, onClose }: OpenBookModalProps) {
                       key={f.id}
                       type="button"
                       onClick={() => setFormat(f.id)}
-                      className="px-3.5 py-2 rounded-full text-xs font-medium transition-all cursor-pointer"
-                      style={{
-                        background: active ? "var(--ink)" : "transparent",
-                        color: active ? "var(--page)" : "var(--ink)",
-                        border: `1px solid ${active ? "var(--ink)" : "var(--i15)"}`,
-                      }}
+                      className={`ob-pill${active ? " is-active" : ""}`}
                     >
                       {f.label}
                     </button>
@@ -249,48 +238,63 @@ export default function OpenBookModal({ book, onClose }: OpenBookModalProps) {
                 })}
               </div>
             </div>
+
+            <div className="ob-buy ob-up" style={up(0.9)}>
+              <div>
+                <span className="ob-cap" style={{ display: "block" }}>Edition price</span>
+                <span className="ob-price mono">Rs {computedPrice.toLocaleString()}</span>
+              </div>
+              <div className="ob-buy-r">
+                {book.slug && (
+                  <Link href={`/products/${book.slug}`} className="uline" onClick={() => requestClose()}>
+                    Full details
+                  </Link>
+                )}
+                <button type="button" onClick={handleAdd} className="btn-paper">
+                  {added ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      Added to bag
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="w-4 h-4" />
+                      Add to bag
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div
-            className="mt-8 pt-5 border-t flex flex-wrap items-center justify-between gap-4"
-            style={{ borderColor: "var(--line)" }}
-          >
-            <div>
-              <span className="cap block" style={{ color: "var(--dim)" }}>
-                Edition Price
-              </span>
-              <span className="serif text-2xl mono">
-                Rs {computedPrice.toLocaleString()}
-              </span>
+          {/* The cover: hinged on the spine, swings open to reveal the endpaper */}
+          <div ref={coverRef} className="ob-cover" aria-hidden="true">
+            <div
+              className="ob-front"
+              style={{
+                background: book.image
+                  ? `${book.spineColor} url(${book.image}) center/cover no-repeat`
+                  : book.spineColor,
+              }}
+            >
+              <span className="ob-tape" />
             </div>
-
-            <div className="flex items-center gap-3">
-              {book.slug && (
-                <Link
-                  href={`/products/${book.slug}`}
-                  className="uline"
-                  onClick={onClose}
-                >
-                  Full details
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="btn-paper"
-              >
-                {added ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    Added to bag
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="w-4 h-4" />
-                    Add to bag
-                  </>
-                )}
-              </button>
+            <div className="ob-inside">
+              <p className="ob-exlibris">
+                <i className="serif">S</i>
+                Smart Prep Station · Ex Libris
+              </p>
+              <p className="ob-cap" style={{ marginTop: "auto" }}>
+                Inside this edition · {book.pages || 190} pages
+              </p>
+              <ul className="ob-toc">
+                {book.toc.map((item, idx) => (
+                  <li key={idx}>
+                    <span className="mono">0{idx + 1}</span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>

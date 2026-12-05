@@ -5,11 +5,11 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, BookOpen, ShoppingBag } from "lucide-react";
 import { useCartStore } from "@/store/cart";
 import { useUIStore } from "@/store/ui";
-import type { BookshopItem } from "@/components/shop/OpenBookModal";
+import type { BookOrigin, BookshopItem } from "@/components/shop/OpenBookModal";
 
 interface BookArcHeroProps {
   books: BookshopItem[];
-  onOpenBook: (book: BookshopItem) => void;
+  onOpenBook: (book: BookshopItem, origin?: BookOrigin) => void;
 }
 
 export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
@@ -20,6 +20,8 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
   const dustRef = useRef<HTMLCanvasElement>(null);
   const targetIndexRef = useRef(Math.floor((books.length - 1) / 2));
   const targetFloat = useRef(Math.floor((books.length - 1) / 2)); // the arc position the 3D scene eases toward
+  const ctrlRef = useRef<{ originFor: (i: number) => BookOrigin } | null>(null);
+  const badgeRef = useRef<HTMLSpanElement>(null);
   const onOpenRef = useRef(onOpenBook);
   onOpenRef.current = onOpenBook;
   
@@ -202,6 +204,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
         setWebglReady(true);
 
         // layout state
+        const hidden: boolean[] = books.map(() => false);
         let W = 0, Hh = 0, dpr = 0, BH = 300, R = 800;
         const fit = () => {
           const w = stage.clientWidth || 800;
@@ -223,6 +226,27 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
         };
         fit();
         window.addEventListener("resize", fit);
+
+        // where a book is on screen; hide() blanks the real 3D book while the reader's copy is up
+        const corner = new THREE.Vector3();
+        const bb = new THREE.Box3();
+        const originFor = (i: number): BookOrigin => ({
+          rect: () => {
+            groups[i].updateMatrixWorld(true);
+            bb.setFromObject(groups[i]);
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            for (let k = 0; k < 8; k++) {
+              corner.set(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z).project(cam);
+              const sx = ((corner.x + 1) / 2) * W, sy = ((1 - corner.y) / 2) * Hh;
+              x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+            }
+            const c = canvas.getBoundingClientRect();
+            return { left: c.left + x0, top: c.top + y0, width: x1 - x0, height: y1 - y0 };
+          },
+          hide: (h) => { hidden[i] = h; groups[i].visible = !h; },
+        });
+        ctrlRef.current = { originFor };
+        cam.updateMatrixWorld();
 
         // pointer: drag to turn, click the centre book to open it, click a side book to bring it forward
         const ray = new THREE.Raycaster();
@@ -257,8 +281,17 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
           } else {
             const i = pick(e);
             canvas.style.cursor = i >= 0 ? "pointer" : "grab";
+            // the terracotta "Open the book" disc sits over the centred book only
+            const centre = i >= 0 && Math.abs(f - i) < 0.2;
+            stage.classList.toggle("is-hover-centre", centre);
+            if (centre && badgeRef.current) {
+              const v = groups[i].position.clone().project(cam);
+              badgeRef.current.style.left = `${((v.x + 1) / 2) * W}px`;
+              badgeRef.current.style.top = `${((1 - v.y) / 2) * Hh}px`;
+            }
           }
         };
+        const leave = () => stage.classList.remove("is-hover-centre");
         const up = (e: PointerEvent) => {
           if (!drag) return;
           const wasDrag = drag.on;
@@ -271,7 +304,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
           if (dragged) return;
           const i = pick(e);
           if (i < 0) return;
-          if (Math.round(f) === i && Math.abs(f - i) < 0.2) onOpenRef.current(books[i]);
+          if (Math.round(f) === i && Math.abs(f - i) < 0.2) onOpenRef.current(books[i], originFor(i));
           else {
             targetFloat.current = i;
             targetIndexRef.current = i;
@@ -281,6 +314,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
         canvas.addEventListener("pointermove", move);
         canvas.addEventListener("pointerup", up);
         canvas.addEventListener("pointercancel", () => { drag = null; });
+        canvas.addEventListener("pointerleave", leave);
 
         // render only while the hero is on screen
         let visible = true;
@@ -325,6 +359,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
             g.position.set(px, Hh * 0.42 - (Hh / 2 + py), pz);
             g.rotation.y = (rot * Math.PI) / 180;
             g.scale.setScalar((BH * info[i].s) / hgt);
+            g.visible = !hidden[i];
           });
           const ni = clamp(Math.round(f), 0, N - 1);
           if (ni !== shown) { shown = ni; setActiveIndex(ni); }
@@ -337,6 +372,8 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
           canvas.removeEventListener("pointerdown", down);
           canvas.removeEventListener("pointermove", move);
           canvas.removeEventListener("pointerup", up);
+          canvas.removeEventListener("pointerleave", leave);
+          ctrlRef.current = null;
           io.disconnect();
           pmrem.dispose();
           renderer.dispose();
@@ -399,6 +436,11 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
         className="ah-stage"
       >
         <canvas ref={canvasRef} className="ah-canvas" />
+        <span ref={badgeRef} className="ah-open" aria-hidden="true">
+          Open
+          <br />
+          the book
+        </span>
 
         {/* Fallback CSS book preview if WebGL hasn't initialized */}
         {!webglReady && activeBook && (
@@ -465,7 +507,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
 
             <button
               type="button"
-              onClick={() => onOpenBook(activeBook)}
+              onClick={() => onOpenBook(activeBook, ctrlRef.current?.originFor(activeIndex))}
               className="btn-paper-ghost"
             >
               <BookOpen className="w-4 h-4" />

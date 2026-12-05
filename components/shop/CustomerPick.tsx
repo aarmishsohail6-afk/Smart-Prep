@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import BookStage from "@/components/shop/BookStage";
-import type { BookshopItem } from "@/components/shop/OpenBookModal";
+import type { BookOrigin, BookshopItem } from "@/components/shop/OpenBookModal";
+import type { SceneController } from "@/components/shop/bookScene";
 
 // Placeholder testimonial — replace with a real customer review.
 const PICK: BookshopItem = {
@@ -19,24 +21,90 @@ const PICK: BookshopItem = {
 };
 const ITEMS = [{ cover: PICK.image }];
 
-export default function CustomerPick({ onOpenBook }: { onOpenBook: (b: BookshopItem) => void }) {
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const smooth = (a: number, b: number, v: number) => {
+  const t = clamp((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * A sticky stage: the book starts spine-first with faint text and, as the page scrolls,
+ * turns to show its front cover while the text fades up. When the turn is complete the
+ * stage releases and the page carries on scrolling.
+ */
+export default function CustomerPick({ onOpenBook }: { onOpenBook: (b: BookshopItem, origin?: BookOrigin) => void }) {
+  const wrapRef = useRef<HTMLElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const ctrl = useRef<SceneController | null>(null);
+  const progress = useRef(0);
+  const [cta, setCta] = useState(false);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0;
+    let shown = false;
+    const apply = () => {
+      raf = 0;
+      let p = 1;
+      if (!reduced) {
+        const r = wrap.getBoundingClientRect();
+        p = clamp(-r.top / Math.max(1, r.height - window.innerHeight));
+      }
+      progress.current = p;
+      const t = smooth(0.12, 0.8, p);
+      const el = textRef.current;
+      if (el) {
+        el.style.opacity = String(0.1 + 0.9 * t);
+        el.style.transform = `translateY(${((1 - t) * 26).toFixed(1)}px)`;
+      }
+      const want = shown ? p > 0.82 : p > 0.92; // small hysteresis so the buttons don't flicker
+      if (want !== shown) {
+        shown = want;
+        setCta(want);
+      }
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
   return (
-    <section className="bs-pick">
-      <BookStage mode="spin" items={ITEMS} />
-      <div>
-        <p className="eyebrow">What a student said</p>
-        <blockquote style={{ margin: "18px 0 22px" }}>
-          <span className="serif" style={{ display: "block", fontSize: 90, lineHeight: 0.6, height: 40, color: "var(--accent)" }}>“</span>
-          <p className="serif" style={{ fontSize: "clamp(22px,2.4vw,34px)", lineHeight: 1.3, letterSpacing: "-0.01em" }}>
-            I stopped panicking before Physics papers. The notes explained each topic exactly the way the paper asked, and the past papers showed me my mistakes. I went from a B to an A in one term.
-          </p>
-          <cite style={{ display: "block", marginTop: 16, fontStyle: "normal", fontSize: 13, color: "var(--dim)" }}>— Hira A., Grade 10, Karachi</cite>
-        </blockquote>
-        <h3 className="serif" style={{ fontSize: "clamp(28px,3vw,40px)" }}>Physics <em>Notes</em></h3>
-        <p style={{ color: "var(--dim)", margin: "6px 0 22px" }}>Grade IX–X · AKU-EB</p>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <button type="button" className="btn-paper" onClick={() => onOpenBook(PICK)}>First page</button>
-          <Link href="/products" className="uline" style={{ alignSelf: "center" }}>Order a copy</Link>
+    <section className="bs-pick-wrap" ref={wrapRef} aria-label="What a student said">
+      <div className="bs-pick">
+        <BookStage mode="scroll" items={ITEMS} getProgress={() => progress.current} controllerRef={ctrl} />
+        <div ref={textRef} className="bs-pick-text" style={{ opacity: 0.1 }}>
+          <p className="eyebrow">What a student said</p>
+          <blockquote style={{ margin: "18px 0 22px" }}>
+            <span className="serif" style={{ display: "block", fontSize: 90, lineHeight: 0.6, height: 40, color: "var(--accent)" }}>“</span>
+            <p className="serif" style={{ fontSize: "clamp(20px,2.3vw,32px)", lineHeight: 1.3, letterSpacing: "-0.01em" }}>
+              I stopped panicking before Physics papers. The notes explained each topic exactly the way the paper asked, and the past papers showed me my mistakes. I went from a B to an A in one term.
+            </p>
+            <cite style={{ display: "block", marginTop: 16, fontStyle: "normal", fontSize: 13, color: "var(--dim)" }}>— Hira A., Grade 10, Karachi</cite>
+          </blockquote>
+          <h3 className="serif" style={{ fontSize: "clamp(26px,3vw,40px)" }}>Physics <em>Notes</em></h3>
+          <p style={{ color: "var(--dim)", margin: "6px 0 22px" }}>Grade IX–X · AKU-EB</p>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+            <button
+              type="button"
+              className={`btn-paper bs-cta${cta ? " on" : ""}`}
+              onClick={() => onOpenBook(PICK, ctrl.current?.originFor(0))}
+            >
+              First page
+            </button>
+            <Link href="/products" className={`uline bs-cta${cta ? " on" : ""}`} style={{ transitionDelay: cta ? "0.14s" : "0s" }}>
+              Order a copy
+            </Link>
+          </div>
         </div>
       </div>
     </section>
