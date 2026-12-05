@@ -167,7 +167,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
 
         const N = books.length;
         const MR = 0.708; // model width / height
-        const MT = 0.05; // model thickness / height
+        const MT = 0.12; // book thickness / height (reference build: --th .12)
         const PERSP = 1100;
         const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
         const ease = (t: number) =>
@@ -215,13 +215,18 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
         const model = gltf.scene;
         const box = new THREE.Box3().setFromObject(model);
         const ctr = box.getCenter(new THREE.Vector3());
-        hgt = box.getSize(new THREE.Vector3()).y || 1;
+        const bsize = box.getSize(new THREE.Vector3());
+        hgt = bsize.y || 1;
+        const zScale = (MT * hgt) / (bsize.z || hgt * 0.05); // stretch the raw model to 12% thickness
 
         const texLoader = new THREE.TextureLoader();
         books.forEach((b, i) => {
           const m = model.clone(true);
           m.position.sub(ctr);
-          groups[i].add(m);
+          const inner = new THREE.Group();
+          inner.scale.z = zScale;
+          inner.add(m);
+          groups[i].add(inner);
           m.traverse((o) => {
             const mesh = o as import("three").Mesh;
             if (!mesh.isMesh || Array.isArray(mesh.material)) return;

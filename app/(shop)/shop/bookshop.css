@@ -668,7 +668,7 @@
 .shop-bookshop .reader.is-open .ob-cover { transform: rotateY(-178deg); }
 .shop-bookshop .ob-front, .shop-bookshop .ob-inside { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 0 8px 8px 0; }
 .shop-bookshop .ob-front { box-shadow: 0 34px 70px -30px rgba(var(--shadow-warm), 0.65), inset -2px 0 0 rgba(255, 255, 255, 0.12); overflow: hidden; }
-.shop-bookshop .ob-tape { position: absolute; left: 0; top: 0; bottom: 0; width: 5.5%; background: linear-gradient(90deg, #2b2b2d, #3b3b3e 55%, #333335); box-shadow: 2px 0 6px rgba(0, 0, 0, 0.25); }
+.shop-bookshop .ob-tape { position: absolute; left: 0; top: 0; bottom: 0; width: 5.5%; background: linear-gradient(90deg, #8a8a8d, #9e9ea1 50%, #949497); box-shadow: 2px 0 6px rgba(0, 0, 0, 0.25); }
 .shop-bookshop .ob-inside { transform: rotateY(180deg); display: flex; flex-direction: column; gap: 12px; padding: clamp(24px, 2.8vw, 44px); background: linear-gradient(270deg, color-mix(in srgb, var(--ink) 9%, var(--page)), var(--page) 8%, var(--page)); }
 .shop-bookshop .ob-exlibris { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); text-align: center; line-height: 2; margin-top: clamp(20px, 6vh, 70px); }
 .shop-bookshop .ob-exlibris i { display: block; font-size: 44px; letter-spacing: 0; text-transform: none; color: var(--accent); line-height: 1.1; }

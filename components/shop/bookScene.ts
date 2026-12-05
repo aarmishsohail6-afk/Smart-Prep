@@ -1,10 +1,14 @@
 // Shared helper: draws copies of /models/book.glb (with the cover art) into one canvas.
 // Same camera/lighting approach as BookArcHero (CSS-style 1100px perspective).
 //
-// shelf  - books stand spine-forward on a board; hovering one slides its neighbours
-//          apart and brings it to the very front, never leaving the shelf line.
-// scroll - one book whose turn is driven from outside (0 = spine to the viewer,
-//          1 = front cover facing the viewer).
+// Proportions and poses follow the Marginalia reference build:
+//   book height --bh = clamp(150px, 19vw, 250px), thickness = 0.105..0.155 of height
+//   shelf  - perspective 1100px, vanishing point at 35% of the stage height (we look slightly
+//            down on the books), rest pose rotateY(66deg), spine-forward, one book leans -5deg.
+//            hover: lifts 12% of its height, comes 32% forward and turns to 14deg; its
+//            neighbours make room.
+//   scroll - perspective 1700px, rotateY 90 -> 18 -> 8 deg as the page scrolls, with a small
+//            bob and a breathing rotateX.
 
 export interface SceneItem {
   cover?: string;
@@ -45,9 +49,12 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
 
   const { canvas, stage, items, mode } = o;
   const N = items.length;
-  const MR = 0.708;
-  const PERSP = 1100;
+  const PERSP = mode === "scroll" ? 1700 : 1100;
   const SHELF_LIP = 22; // board top sits this far above the stage bottom (see .bs-board)
+  const SHELF_VP = 0.35; // vanishing point, as a fraction of the stage height
+  const REST = 66; // shelf rest angle (deg)
+  const OUT = 14; // shelf pulled-out angle (deg)
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t
   const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const rad = (d: number) => (d * Math.PI) / 180;
   const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -73,12 +80,28 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
   const model = gltf.scene;
   const box = new THREE.Box3().setFromObject(model);
   const ctr = box.getCenter(new THREE.Vector3());
-  const hgt = box.getSize(new THREE.Vector3()).y || 1;
+  const msize = box.getSize(new THREE.Vector3());
+  const hgt = msize.y || 1;
+  const MR = msize.x / hgt || 0.708; // cover width / height
+  const modelT = msize.z || hgt * 0.05; // raw model thickness
+  // deterministic per-book variation (same hash as the reference build): 0.105 .. 0.155
+  const variance = (key: string) => {
+    let h = 37;
+    for (const ch of key) h = (31 * h + ch.charCodeAt(0)) % 997;
+    return 0.105 + (h % 11) / 220;
+  };
+  const thick = items.map((it, i) => (mode === "shelf" ? variance(`${it.cover || ""}${i}`) : 0.12));
+  const hash01 = (key: string) => {
+    let h = 7;
+    for (const ch of key) h = (29 * h + ch.charCodeAt(0)) % 991;
+    return h / 991;
+  };
+  const sizeK = items.map((it, i) => (mode === "shelf" ? 0.95 + hash01(`${it.cover || ""}${i}`) * 0.09 : 1));
 
   const texLoader = new THREE.TextureLoader();
   const texCache = new Map<string, import("three").Texture>();
   const hidden: boolean[] = new Array(N).fill(false);
-  const groups = items.map((it) => {
+  const groups = items.map((it, gi) => {
     const g = new THREE.Group();
     g.rotation.order = "ZYX"; // spin about the vertical first, then lean in the screen plane
     const m = model.clone(true);
@@ -86,7 +109,7 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
     m.position.set(-ctr.x, mode === "shelf" ? -(ctr.y - hgt / 2) : -ctr.y, -ctr.z);
     // thicker spine than the raw model so tilted books show a proper spine edge
     const inner = new THREE.Group();
-    inner.scale.z = mode === "shelf" ? 3 : 1;
+    inner.scale.z = (thick[gi] * hgt) / modelT; // real book thickness (see header)
     inner.add(m);
     g.add(inner);
     m.traverse((obj) => {
@@ -119,9 +142,8 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
     return g;
   });
 
-  // Shadows: a circular radial blob (soft penumbra + tighter, darker contact core).
-  // scroll mode: a real ground disc seen in perspective. shelf mode: the horizon sits on the
-  // board so a ground disc would be edge-on, so a squashed camera-facing disc stands in.
+  // Shadows: circular radial blobs lying on the shelf / ground (a wide soft penumbra plus a
+  // tighter, darker contact core), drawn in the same perspective as the books.
   const blob = (stops: [number, number][]) => {
     const c = document.createElement("canvas");
     c.width = c.height = 256;
@@ -143,28 +165,23 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })
     );
     m.renderOrder = -1;
-    if (mode === "scroll") m.rotation.x = -Math.PI / 2;
+    m.rotation.x = -Math.PI / 2;
     scene.add(m);
     return m;
   };
   const shadows = groups.map(() => ({ soft: mkShadow(softTex), core: mkShadow(coreTex) }));
-  const placeShadow = (i: number, BH: number, baseY: number) => {
+  // floorY: world y of the surface the book stands on. lift: 0..1, how far it has left it.
+  const placeShadow = (i: number, bhs: number, foot: number, floorY: number, lift: number) => {
     const g = groups[i];
     const { soft, core } = shadows[i];
     soft.visible = core.visible = g.visible;
-    if (mode === "scroll") {
-      const y = baseY - 1;
-      soft.position.set(g.position.x, y, g.position.z);
-      core.position.set(g.position.x, y + 0.5, g.position.z);
-      soft.scale.set(BH * 1.0, BH * 0.8, 1);
-      core.scale.set(BH * 0.52, BH * 0.34, 1);
-    } else {
-      const z = g.position.z - 6;
-      soft.position.set(g.position.x, baseY - BH * 0.01, z);
-      core.position.set(g.position.x, baseY - BH * 0.004, z);
-      soft.scale.set(BH * 0.92, BH * 0.17, 1);
-      core.scale.set(BH * 0.5, BH * 0.07, 1);
-    }
+    const spread = 1 + 0.18 * lift;
+    soft.position.set(g.position.x, floorY + 0.4, g.position.z);
+    core.position.set(g.position.x, floorY + 0.8, g.position.z);
+    soft.scale.set(Math.max(foot * 1.55, bhs * 0.55) * spread, bhs * 0.46 * spread, 1);
+    core.scale.set(foot * 1.05 * spread, bhs * 0.2 * spread, 1);
+    (soft.material as import("three").MeshBasicMaterial).opacity = 1 - 0.3 * lift;
+    (core.material as import("three").MeshBasicMaterial).opacity = 1 - 0.5 * lift;
   };
 
   let W = 0, H = 0, dpr = 0, OY = 0;
@@ -176,9 +193,9 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
     W = w; H = h; dpr = d;
     renderer.setPixelRatio(d);
     renderer.setSize(w, h, false);
-    // shelf: the horizon sits on the board, so a book's bottom edge stays on the shelf line
-    // whatever its depth. scroll: horizon through the middle.
-    OY = mode === "shelf" ? h - SHELF_LIP : h / 2;
+    // shelf: vanishing point at 35% of the stage, so we look slightly down on the books.
+    // scroll: horizon through the middle.
+    OY = mode === "shelf" ? h * SHELF_VP : h / 2;
     const n = 100, ox = w / 2;
     cam.projectionMatrix.makePerspective(
       (-ox * n) / PERSP, ((w - ox) * n) / PERSP, (OY * n) / PERSP, (-(h - OY) * n) / PERSP, n, 4000
@@ -262,34 +279,48 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
     if (mode === "scroll") {
       const BH = H / 1.34; // leaves room under the book for its shadow
       const p = clamp(o.getProgress ? o.getProgress() : 1);
-      const e = ease(clamp(p / 0.9));
+      // 90deg (spine) -> 18deg -> 8deg (cover), then it rests
+      const a = p < 0.55 ? lerp(90, 18, ease(p / 0.55)) : lerp(18, 8, ease((p - 0.55) / 0.45));
+      const sec = now / 1000;
+      const bob = reduced ? 0 : Math.sin(sec * 1.1) * 6; // 6px drift
+      const breathe = reduced ? 4 : 4 + 1.5 * Math.sin(sec * 1.3); // rotateX 4 +/- 1.5deg
       const g = groups[0];
-      g.position.set(0, 0, 0);
-      g.rotation.set(0, rad(90 + (-12 - 90) * e), 0);
+      g.position.set(0, bob, 0);
+      g.rotation.set(rad(breathe), rad(a), 0);
       g.scale.setScalar(BH / hgt);
       g.visible = !hidden[0];
-      placeShadow(0, BH, -BH / 2);
+      const bw = BH * MR, t = BH * thick[0];
+      const foot = bw * Math.abs(Math.cos(rad(a))) + t * Math.abs(Math.sin(rad(a)));
+      placeShadow(0, BH, foot, -BH / 2, 0);
     } else {
-      const BH = clamp((H - SHELF_LIP) / 1.5, 130, 230);
-      const rest = BH * 0.6; // resting slot: identical for every book, so spacing is even
-      const open = BH * 0.9; // hovered slot: a front-facing cover plus a small gap
-      let acc = BH * 0.12;
-      groups.forEach((g, i) => {
+      const BH = clamp(window.innerWidth * 0.19, 150, 250); // --bh: clamp(150px, 19vw, 250px)
+      const floorY = OY - (H - SHELF_LIP); // world y that lands on the board's top edge at z = 0
+      const gap = BH * 0.04;
+      const footAt = (i: number, ang: number) => {
+        const bhs = BH * sizeK[i];
+        return bhs * MR * Math.abs(Math.cos(rad(ang))) + bhs * thick[i] * Math.abs(Math.sin(rad(ang)));
+      };
+      const widths: number[] = [];
+      groups.forEach((_, i) => {
         const goal = target === i ? 1 : 0;
         hov[i] = reduced ? goal : hov[i] + (goal - hov[i]) * (1 - Math.exp(-dt * 5));
         if (Math.abs(goal - hov[i]) < 0.001) hov[i] = goal;
+        const w = lerp(footAt(i, REST), footAt(i, OUT), ease(hov[i])) + gap; // neighbours make room
+        widths.push(w);
+      });
+      let acc = BH * 0.1; // books start at the left end of the board, like the reference shelf
+      groups.forEach((g, i) => {
         const e = ease(hov[i]);
-        const width = rest + (open - rest) * e; // neighbours make room instead of being overlapped
-        const cx = acc + width / 2;
-        acc += width;
-        const s = 1; // every book is the same size
-        // y stays 0: the book never leaves the shelf. Pulled-out books come forward in z only,
-        // which puts them in front of everything else in the depth buffer.
-        g.position.set(cx - W / 2, 0, e * 0.28 * BH);
-        g.rotation.set(0, rad(64 + (14 - 64) * e), i === N - 1 ? rad(-3) * (1 - e) : 0); // turned so the spine shows, last one leans
-        g.scale.setScalar((BH * s) / hgt);
+        const bhs = BH * sizeK[i];
+        const cx = acc + widths[i] / 2;
+        acc += widths[i];
+        const leaning = i === N - 1;
+        // pull-out: up 12% of its height, forward 32%, turned to 14deg (see header)
+        g.position.set(cx - W / 2 + (leaning ? -0.04 * bhs * MR * (1 - e) : 0), floorY + e * 0.12 * bhs, e * 0.32 * bhs);
+        g.rotation.set(0, rad(lerp(REST, OUT, e)), leaning ? rad(-5) * (1 - e) : 0);
+        g.scale.setScalar(bhs / hgt);
         g.visible = !hidden[i];
-        placeShadow(i, BH, 0);
+        placeShadow(i, bhs, footAt(i, lerp(REST, OUT, e)), floorY, e);
       });
 
       // tooltip follows the hovered book
