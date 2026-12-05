@@ -12,8 +12,9 @@ interface BookArcHeroProps {
   onOpenBook: (book: BookshopItem, origin?: BookOrigin) => void;
 }
 
-// 1 = the big size from the last version; 0.5 = half of that
-const HERO_SCALE = 0.5;
+// Centre book ends up about 320 x 455px on a 1900px-wide screen (the size you marked).
+// 1 = the big size from two versions ago, 0.5 = half of that.
+const HERO_SCALE = 0.69;
 
 export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
   const [activeIndex, setActiveIndex] = useState(Math.floor((books.length - 1) / 2));

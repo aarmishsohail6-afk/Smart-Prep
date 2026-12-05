@@ -309,7 +309,7 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
         const w = lerp(footAt(i, REST), footAt(i, OUT), ease(hov[i])) + gap; // neighbours make room
         widths.push(w);
       });
-      let acc = BH * 0.1; // books start at the left end of the board, like the reference shelf
+      let acc = BH * 0.32; // leave room on the left so a pulled-out first book is never cut by the canvas edge
       groups.forEach((g, i) => {
         const e = ease(hov[i]);
         const bhs = BH * sizeK[i];

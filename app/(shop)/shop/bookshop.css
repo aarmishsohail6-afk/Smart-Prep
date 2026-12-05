@@ -661,7 +661,7 @@
 .shop-bookshop .ob-fly { position: relative; width: calc(var(--pw) * 2); height: var(--ph); will-change: transform; }
 .shop-bookshop .ob-book { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 75% 50%; transform: translateX(-25%); transition: transform 1.1s var(--ease-io); }
 .shop-bookshop .reader.is-open .ob-book { transform: none; }
-.shop-bookshop .ob-right { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: clamp(24px, 2.8vw, 44px) clamp(24px, 3vw, 48px); background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 9%, var(--page)), var(--page) 8%, var(--page)); border-radius: 0 8px 8px 0; opacity: 0; transition: opacity 0.15s 0.7s; }
+.shop-bookshop .ob-right { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: clamp(24px, 2.8vw, 44px) clamp(24px, 3vw, 48px); background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 9%, var(--page)), var(--page) 8%, var(--page)); border-radius: 0 8px 8px 0; opacity: 0; transition: opacity 0.2s 0s; /* closing: the blank page goes at once, it never lingers behind the cover */ }
 /* closed: the reading page sits fully inside the cover, with no shadow, so no page edge peeks out */
 @media (min-width: 768px) { .shop-bookshop .reader:not(.is-open) .ob-right { top: 1.4%; height: 97.2%; width: 98.2%; } }
 .shop-bookshop .ob-right::before { opacity: 0; }
