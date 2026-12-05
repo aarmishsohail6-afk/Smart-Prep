@@ -661,7 +661,12 @@
 .shop-bookshop .ob-fly { position: relative; width: calc(var(--pw) * 2); height: var(--ph); will-change: transform; }
 .shop-bookshop .ob-book { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 75% 50%; transform: translateX(-25%); transition: transform 1.1s var(--ease-io); }
 .shop-bookshop .reader.is-open .ob-book { transform: none; }
-.shop-bookshop .ob-right { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: clamp(24px, 2.8vw, 44px) clamp(24px, 3vw, 48px); background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 9%, var(--page)), var(--page) 8%, var(--page)); border-radius: 0 8px 8px 0; box-shadow: 0 44px 90px -34px rgba(var(--shadow-warm), 0.6); opacity: 0; transition: opacity 0.2s 0.85s; }
+.shop-bookshop .ob-right { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: clamp(24px, 2.8vw, 44px) clamp(24px, 3vw, 48px); background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 9%, var(--page)), var(--page) 8%, var(--page)); border-radius: 0 8px 8px 0; opacity: 0; transition: opacity 0.15s 0.7s; }
+/* closed: the reading page sits fully inside the cover, with no shadow, so no page edge peeks out */
+@media (min-width: 768px) { .shop-bookshop .reader:not(.is-open) .ob-right { top: 1.4%; height: 97.2%; width: 98.2%; } }
+.shop-bookshop .ob-right::before { opacity: 0; }
+.shop-bookshop .reader.is-open .ob-right::before { opacity: 1; transition: opacity 0.2s 0.4s; }
+.shop-bookshop .reader.is-open .ob-right { box-shadow: 0 44px 90px -34px rgba(var(--shadow-warm), 0.6); }
 .shop-bookshop .reader.is-open .ob-right { opacity: 1; transition: opacity 0.2s 0.3s; }
 .shop-bookshop .ob-right::before { content: ""; position: absolute; left: 0; top: 2%; bottom: 2%; width: 6px; transform: translateX(-100%); background: repeating-linear-gradient(0deg, #f6f0e3 0 1px, #e8dfcc 1px 2px); }
 .shop-bookshop .ob-cover { position: absolute; top: 0; left: 50%; width: 50%; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; transition: transform 1.1s var(--ease-io); }

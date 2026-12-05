@@ -12,6 +12,9 @@ interface BookArcHeroProps {
   onOpenBook: (book: BookshopItem, origin?: BookOrigin) => void;
 }
 
+// 1 = the big size from the last version; 0.5 = half of that
+const HERO_SCALE = 0.5;
+
 export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
   const [activeIndex, setActiveIndex] = useState(Math.floor((books.length - 1) / 2));
   const [webglReady, setWebglReady] = useState(false);
@@ -167,7 +170,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
 
         const N = books.length;
         const MR = 0.708; // model width / height
-        const MT = 0.12; // book thickness / height (reference build: --th .12)
+        const MT = 0.12 * 0.375; // book thickness / height: slimmed from the reference's 0.12
         const PERSP = 1100;
         const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
         const ease = (t: number) =>
@@ -265,7 +268,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
           renderer.setPixelRatio(d);
           renderer.setSize(w, h, false);
           const narrow = window.innerWidth < 760;
-          BH = Math.round(clamp(h / 1.2, 260, 640));
+          BH = Math.round(clamp(h / 1.2, 260, 640) * HERO_SCALE);
           R = Math.max(380, Math.min(w * (narrow ? 0.75 : 0.5), 1000));
           const n = 100, ox = w / 2, oy = h * 0.42;
           cam.projectionMatrix.makePerspective(

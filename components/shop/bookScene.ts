@@ -2,7 +2,7 @@
 // Same camera/lighting approach as BookArcHero (CSS-style 1100px perspective).
 //
 // Proportions and poses follow the Marginalia reference build:
-//   book height --bh = clamp(150px, 19vw, 250px), thickness = 0.105..0.155 of height
+//   book height --bh = clamp(150px, 19vw, 250px), slim spines (about 0.04..0.06 of height)
 //   shelf  - perspective 1100px, vanishing point at 35% of the stage height (we look slightly
 //            down on the books), rest pose rotateY(66deg), spine-forward, one book leans -5deg.
 //            hover: lifts 12% of its height, comes 32% forward and turns to 14deg; its
@@ -54,6 +54,7 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
   const SHELF_VP = 0.35; // vanishing point, as a fraction of the stage height
   const REST = 66; // shelf rest angle (deg)
   const OUT = 14; // shelf pulled-out angle (deg)
+  const THIN = 0.375; // spine thickness multiplier vs the reference build (0.12 of height)
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t
   const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -88,9 +89,9 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
   const variance = (key: string) => {
     let h = 37;
     for (const ch of key) h = (31 * h + ch.charCodeAt(0)) % 997;
-    return 0.105 + (h % 11) / 220;
+    return (0.105 + (h % 11) / 220) * THIN; // reference variation, slimmed down
   };
-  const thick = items.map((it, i) => (mode === "shelf" ? variance(`${it.cover || ""}${i}`) : 0.12));
+  const thick = items.map((it, i) => (mode === "shelf" ? variance(`${it.cover || ""}${i}`) : 0.12 * THIN));
   const hash01 = (key: string) => {
     let h = 7;
     for (const ch of key) h = (29 * h + ch.charCodeAt(0)) % 991;
