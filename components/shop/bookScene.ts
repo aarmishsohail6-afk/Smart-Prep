@@ -315,7 +315,7 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
         const bhs = BH * sizeK[i];
         const cx = acc + widths[i] / 2;
         acc += widths[i];
-        const leaning = i === N - 1;
+        const leaning = false; // every book stands the same (no tilted last book)
         // pull-out: up 12% of its height, forward 32%, turned to 14deg (see header)
         g.position.set(cx - W / 2 + (leaning ? -0.04 * bhs * MR * (1 - e) : 0), floorY + e * 0.12 * bhs, e * 0.32 * bhs);
         g.rotation.set(0, rad(lerp(REST, OUT, e)), leaning ? rad(-5) * (1 - e) : 0);

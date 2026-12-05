@@ -2,14 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, ShoppingBag } from "lucide-react";
+import BookCard from "@/components/shop/BookCard";
 import BookArcHero from "@/components/shop/BookArcHero";
 import OpenBookModal, { type BookOrigin, type BookshopItem } from "@/components/shop/OpenBookModal";
 import BookShelves from "@/components/shop/BookShelves";
 import CustomerPick from "@/components/shop/CustomerPick";
 import VisitSection from "@/components/shop/VisitSection";
-import { useCartStore } from "@/store/cart";
-import { useUIStore } from "@/store/ui";
 import { toast } from "sonner";
 
 interface ApiProduct {
@@ -254,9 +252,6 @@ export default function BookshopHome() {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const addItem = useCartStore((s) => s.addItem);
-  const openCart = useUIStore((s) => s.openCart);
-
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -290,24 +285,10 @@ export default function BookshopHome() {
 
   const shelfProducts = useMemo(() => {
     if (products.length > 0) {
-      return products.slice(0, 8).map(mapProductToBook);
+      return products.slice(0, 6).map(mapProductToBook);
     }
     return CURATED_FALLBACK_BOOKS.slice(0, 6);
   }, [products]);
-
-  const handleQuickAdd = (book: BookshopItem) => {
-    addItem({
-      id: book.id,
-      productId: book.id,
-      name: book.title,
-      unitPrice: book.price,
-      quantity: 1,
-      image: book.image || "/images/placeholder.png",
-      variant: "Paperback (90 gsm)",
-      stock: book.stock ?? 25,
-    });
-    openCart();
-  };
 
   const handleNewsletter = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -375,86 +356,9 @@ export default function BookshopHome() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {shelfProducts.map((book) => (
-              <article
-                key={book.id}
-                className="paper-card p-6 flex flex-col justify-between"
-              >
-                <div>
-                  {/* Spine Header Strip */}
-                  <div className="flex items-start justify-between gap-4 mb-5">
-                    <div
-                      className="w-16 h-24 rounded-r-md shrink-0 flex flex-col justify-between p-2"
-                      style={{
-                        background: book.spineColor,
-                        color: "var(--spine-ink)",
-                        boxShadow:
-                          "inset 5px 0 10px rgba(42,37,33,0.22), 6px 10px 18px -10px rgba(70,48,25,0.45)",
-                      }}
-                    >
-                      <span className="text-[8px] uppercase tracking-[0.14em] opacity-80">
-                        {book.pages}p
-                      </span>
-                      <span className="serif text-[11px] leading-tight line-clamp-3">
-                        {book.title}
-                      </span>
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <p className="eyebrow truncate">{book.board}</p>
-                      <h3 className="serif text-2xl leading-snug mt-1">
-                        {book.slug ? (
-                          <Link
-                            href={`/products/${book.slug}`}
-                            className="hover:text-[var(--accent)] transition-colors"
-                          >
-                            {book.title}
-                          </Link>
-                        ) : (
-                          book.title
-                        )}
-                      </h3>
-                      <p
-                        className="text-xs mt-1.5 line-clamp-2"
-                        style={{ color: "var(--dim)" }}
-                      >
-                        {book.subtitle}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div
-                  className="pt-4 mt-2 border-t flex items-center justify-between gap-3"
-                  style={{ borderColor: "var(--line)" }}
-                >
-                  <span className="serif text-xl mono">
-                    Rs {book.price.toLocaleString()}
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openReader(book)}
-                      className="icon-btn-paper"
-                      aria-label={`Preview ${book.title}`}
-                      title="Open book preview"
-                    >
-                      <BookOpen className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAdd(book)}
-                      className="btn-paper"
-                      style={{ height: "38px", padding: "0 16px", fontSize: "12.5px" }}
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      Add
-                    </button>
-                  </div>
-                </div>
-              </article>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-10 sm:gap-x-6">
+            {shelfProducts.map((book, i) => (
+              <BookCard key={book.id} book={book} index={i % 3} onPreview={openReader} />
             ))}
           </div>
         </div>

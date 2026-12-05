@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Link from "next/link";
 import { X, ShoppingBag, Check } from "lucide-react";
 import { useCartStore } from "@/store/cart";
-import { useUIStore } from "@/store/ui";
+import { flyToBag } from "@/lib/flyToBag";
 import type { BookOrigin } from "@/components/shop/bookScene";
 
 export type { BookOrigin };
@@ -37,6 +37,7 @@ const FORMATS = [
   { id: "bundle", label: "Print + Annotated PDF", mult: 1.3 },
 ];
 
+const RETURN_MS = 2600; // after an add-to-bag flight the shelf copy re-appears in its slot
 const FLY = "transform 0.9s cubic-bezier(0.6, 0, 0.2, 1), opacity 0.9s cubic-bezier(0.6, 0, 0.2, 1)";
 
 export default function OpenBookModal({ book, origin, onClose }: OpenBookModalProps) {
@@ -45,7 +46,6 @@ export default function OpenBookModal({ book, origin, onClose }: OpenBookModalPr
   const [on, setOn] = useState(false); // backdrop + book mounted in view
   const [open, setOpen] = useState(false); // cover swung open
   const addItem = useCartStore((s) => s.addItem);
-  const openCart = useUIStore((s) => s.openCart);
 
   const flyRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
@@ -121,31 +121,53 @@ export default function OpenBookModal({ book, origin, onClose }: OpenBookModalPr
 
   // ---- close: cover shuts, then the book flies back into its empty slot, then it is un-hidden
   const requestClose = useCallback(
-    (after?: () => void) => {
+    (after?: () => void, bagLand?: () => void) => {
       if (closing.current) return;
       closing.current = true;
       clearTimers();
       const fly = flyRef.current;
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const o = originRef.current;
       const finish = () => {
-        originRef.current?.hide(false);
+        // add-to-bag: the slot stays empty while the book flies off, then it re-appears
+        if (bagLand) window.setTimeout(() => o?.hide(false), RETURN_MS);
+        else o?.hide(false);
         onClose();
         after?.();
       };
-      if (reduced || !fly) return finish();
+      if (reduced || !fly) {
+        bagLand?.();
+        return finish();
+      }
       setOpen(false); // beat 1: cover swings shut (1.1s)
-      later(() => {
-        // beat 2: land on the shelf slot
-        const to = flipTo();
-        setOn(false);
-        fly.style.transition = FLY;
-        fly.style.transform = to ?? "translateY(36px) scale(0.84)";
-        if (!to) fly.style.opacity = "0";
-        later(finish, 880); // beat 3: un-hide the real book
-      }, open ? 950 : 150);
+      later(
+        () => {
+          if (bagLand) {
+            // beat 2 (bag): the closed cover leaves the reader and arcs to the bag icon
+            const front = coverRef.current?.querySelector<HTMLElement>(".ob-front") ?? null;
+            const rect = (front ?? coverRef.current)?.getBoundingClientRect();
+            if (rect && rect.width > 0) {
+              flyToBag({ from: rect, clone: front, image: book?.image, color: book?.spineColor, onLand: bagLand });
+            } else bagLand();
+            setOn(false);
+            fly.style.transition = "opacity 0.2s ease";
+            fly.style.opacity = "0";
+            later(finish, 260);
+            return;
+          }
+          // beat 2: land on the shelf slot
+          const to = flipTo();
+          setOn(false);
+          fly.style.transition = FLY;
+          fly.style.transform = to ?? "translateY(36px) scale(0.84)";
+          if (!to) fly.style.opacity = "0";
+          later(finish, 880); // beat 3: un-hide the real book
+        },
+        bagLand ? (open ? 1120 : 150) : open ? 950 : 150
+      );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onClose, flipTo, open]
+    [onClose, flipTo, open, book]
   );
 
   useEffect(() => {
@@ -165,18 +187,21 @@ export default function OpenBookModal({ book, origin, onClose }: OpenBookModalPr
   const computedPrice = Math.round(book.price * activeFormat.mult);
 
   const handleAdd = () => {
-    addItem({
-      id: `${book.id}-${activeFormat.id}`,
-      productId: book.id,
-      name: book.title,
-      unitPrice: computedPrice,
-      quantity: 1,
-      image: book.image || "/images/placeholder.png",
-      variant: activeFormat.label,
-      stock: book.stock ?? 25,
-    });
+    if (closing.current) return;
     setAdded(true);
-    later(() => requestClose(() => openCart()), 450);
+    // close the book, then fly it to the bag; the item lands (and the counter pops) on arrival
+    requestClose(undefined, () =>
+      addItem({
+        id: `${book.id}-${activeFormat.id}`,
+        productId: book.id,
+        name: book.title,
+        unitPrice: computedPrice,
+        quantity: 1,
+        image: book.image || "/images/placeholder.png",
+        variant: activeFormat.label,
+        stock: book.stock ?? 25,
+      })
+    );
   };
 
   const up = (d: number) => ({ ["--d" as string]: `${d}s` });

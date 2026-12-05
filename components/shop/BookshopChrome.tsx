@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import FooterWord from "@/components/shop/FooterWord";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -36,6 +36,15 @@ export function BookshopHeader() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Pop the counter whenever the bag count goes up
+  const prev = useRef<number | null>(null);
+  const [pop, setPop] = useState(0);
+  useEffect(() => {
+    if (!mounted) return;
+    if (prev.current !== null && totalItems > prev.current) setPop((n) => n + 1);
+    prev.current = totalItems;
+  }, [totalItems, mounted]);
 
   return (
     <header className="hdr">
@@ -75,11 +84,12 @@ export function BookshopHeader() {
           type="button"
           onClick={openCart}
           className="bag-pill"
+          data-bag-target
           aria-label={`Open bag (${mounted ? totalItems : 0} items)`}
         >
           <ShoppingBag className="w-3.5 h-3.5" />
           <span>Bag</span>
-          <span className="bag-n">{mounted ? totalItems : 0}</span>
+          <span key={pop} className={`bag-n ${pop ? "is-pop" : ""}`}>{mounted ? totalItems : 0}</span>
         </button>
 
         <button
