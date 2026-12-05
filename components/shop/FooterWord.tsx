@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Giant italic brand word. Letters reveal each time it scrolls into view and reset
- * once it has fully left the viewport, so scrolling away and back replays it.
+ * Giant italic brand word. Letters blur away as it scrolls out of view and un-blur
+ * again every time it scrolls back in.
  */
 export default function FooterWord({ word = "Smart Prep Station" }: { word?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -14,11 +14,11 @@ export default function FooterWord({ word = "Smart Prep Station" }: { word?: str
     if (!el) return;
     const io = new IntersectionObserver(
       (es) => {
+        // un-blur as soon as it is mostly on screen, blur again as soon as it starts leaving
         const e = es[es.length - 1];
-        if (e.intersectionRatio >= 0.2) setOn(true);
-        else if (!e.isIntersecting) setOn(false);
+        setOn(e.isIntersecting && e.intersectionRatio >= 0.45);
       },
-      { threshold: [0, 0.2] }
+      { threshold: [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1] }
     );
     io.observe(el);
     return () => io.disconnect();

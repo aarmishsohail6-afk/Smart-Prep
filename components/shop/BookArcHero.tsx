@@ -259,7 +259,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
           renderer.setPixelRatio(d);
           renderer.setSize(w, h, false);
           const narrow = window.innerWidth < 760;
-          BH = Math.round(clamp(h / 1.18, 190, 430));
+          BH = Math.round(clamp(h / 1.04, 240, 540));
           R = Math.max(380, Math.min(w * (narrow ? 0.75 : 0.5), 1000));
           const n = 100, ox = w / 2, oy = h * 0.42;
           cam.projectionMatrix.makePerspective(

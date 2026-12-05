@@ -115,6 +115,39 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
     return g;
   });
 
+  // soft contact shadow under each book (a camera-facing smudge: the horizon sits on the
+  // shelf line, so a flat ground plane would be edge-on)
+  const sc = document.createElement("canvas");
+  sc.width = 256; sc.height = 64;
+  const sctx = sc.getContext("2d")!;
+  sctx.translate(128, 32);
+  sctx.scale(1, 0.25);
+  const sg = sctx.createRadialGradient(0, 0, 0, 0, 0, 128);
+  sg.addColorStop(0, "rgba(52,36,20,0.55)");
+  sg.addColorStop(0.55, "rgba(52,36,20,0.22)");
+  sg.addColorStop(1, "rgba(52,36,20,0)");
+  sctx.fillStyle = sg;
+  sctx.fillRect(-128, -128, 256, 256);
+  const shadowTex = new THREE.CanvasTexture(sc);
+  shadowTex.colorSpace = THREE.SRGBColorSpace;
+  const shadowGeo = new THREE.PlaneGeometry(1, 1);
+  const shadows = groups.map(() => {
+    const m = new THREE.Mesh(
+      shadowGeo,
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, toneMapped: false })
+    );
+    m.renderOrder = -1;
+    scene.add(m);
+    return m;
+  });
+  const placeShadow = (i: number, BH: number, baseY: number, shelf: boolean) => {
+    const g = groups[i];
+    const m = shadows[i];
+    m.visible = g.visible;
+    m.position.set(g.position.x, baseY - BH * 0.012, g.position.z - 6);
+    m.scale.set(BH * (shelf ? 0.82 : 0.95), BH * (shelf ? 0.2 : 0.22), 1);
+  };
+
   let W = 0, H = 0, dpr = 0, OY = 0;
   const fit = () => {
     const w = stage.clientWidth || 600;
@@ -216,10 +249,11 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
       g.rotation.set(0, rad(90 + (-12 - 90) * e), 0);
       g.scale.setScalar(BH / hgt);
       g.visible = !hidden[0];
+      placeShadow(0, BH, -BH / 2, false);
     } else {
       const BH = clamp((H - SHELF_LIP) / 1.5, 130, 230);
-      const rest = BH * 0.36; // resting slot: the spine-forward book plus a small gap
-      const open = BH * 0.74; // hovered slot: a front-facing cover plus a small gap
+      const rest = BH * 0.64; // resting slot: identical for every book, so spacing is even
+      const open = BH * 0.86; // hovered slot: a front-facing cover plus a small gap
       let acc = BH * 0.12;
       groups.forEach((g, i) => {
         const goal = target === i ? 1 : 0;
@@ -229,13 +263,14 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
         const width = rest + (open - rest) * e; // neighbours make room instead of being overlapped
         const cx = acc + width / 2;
         acc += width;
-        const s = 0.96 + ((i * 7) % 5) / 100;
+        const s = 1; // every book is the same size
         // y stays 0: the book never leaves the shelf. Pulled-out books come forward in z only,
         // which puts them in front of everything else in the depth buffer.
         g.position.set(cx - W / 2, 0, e * 0.28 * BH);
-        g.rotation.set(0, rad(66 + (14 - 66) * e), i === N - 1 ? rad(-3) * (1 - e) : 0);
+        g.rotation.set(0, rad(30 + (10 - 30) * e), 0); // upright and straight, spine edge showing
         g.scale.setScalar((BH * s) / hgt);
         g.visible = !hidden[i];
+        placeShadow(i, BH, 0, true);
       });
 
       // tooltip follows the hovered book
@@ -267,6 +302,9 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
       canvas.removeEventListener("pointerleave", leave);
       io.disconnect();
       pmrem.dispose();
+      shadowTex.dispose();
+      shadowGeo.dispose();
+      shadows.forEach((m) => (m.material as import("three").Material).dispose());
       renderer.dispose();
     },
   };

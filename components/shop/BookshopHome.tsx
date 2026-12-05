@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, ShoppingBag, Sparkles } from "lucide-react";
+import { BookOpen, ShoppingBag } from "lucide-react";
 import BookArcHero from "@/components/shop/BookArcHero";
 import OpenBookModal, { type BookOrigin, type BookshopItem } from "@/components/shop/OpenBookModal";
 import BookShelves from "@/components/shop/BookShelves";
@@ -456,94 +456,6 @@ export default function BookshopHome() {
                 </div>
               </article>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Warm Oak Reading Table / Bundle Philosophy */}
-      <section
-        className="paper-section"
-        style={{ background: "var(--paper-2)" }}
-        aria-label="Study bundles and paper craft"
-      >
-        <div className="max-w-[1360px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-4">
-            <p className="eyebrow">Term Bundles · Save up to 20%</p>
-            <h2
-              className="serif"
-              style={{
-                fontSize: "clamp(30px, 3.8vw, 48px)",
-                lineHeight: 1.06,
-                letterSpacing: "-0.02em",
-              }}
-            >
-              Complete syllabus sets, bound to stay{" "}
-              <em>flat on your desk</em>.
-            </h2>
-            <p
-              style={{
-                color: "var(--dim)",
-                maxWidth: "52ch",
-                fontSize: "15px",
-                lineHeight: 1.65,
-              }}
-            >
-              Every bundle pairs core topical notes with 10-year annotated past
-              papers and a pocket formula ledger — printed on warm non-glare
-              90 gsm stock so evening revision never strains your eyes.
-            </p>
-            <div className="pt-2 flex flex-wrap items-center gap-4">
-              <Link href="/products?isBundleDeal=true" className="btn-paper">
-                <Sparkles className="w-4 h-4" />
-                Explore syllabus bundles
-              </Link>
-              <Link href="/about" className="uline">
-                How we bind our books
-              </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5">
-            <div
-              className="p-6 sm:p-8 rounded-2xl space-y-5"
-              style={{
-                background: "var(--page)",
-                border: "1px solid var(--line)",
-                boxShadow: "0 24px 52px -26px rgba(var(--shadow-warm), 0.35)",
-              }}
-            >
-              <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: "var(--line)" }}>
-                <span className="cap" style={{ color: "var(--dim)" }}>
-                  Bookshop Specification
-                </span>
-                <span className="eyebrow">2026 Press</span>
-              </div>
-              <dl className="space-y-3 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt style={{ color: "var(--dim)" }}>Paper Stock</dt>
-                  <dd className="font-medium">90 gsm Cream Offset</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt style={{ color: "var(--dim)" }}>Binding</dt>
-                  <dd className="font-medium">Thread-sewn lay-flat</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt style={{ color: "var(--dim)" }}>Mark Schemes</dt>
-                  <dd className="font-medium">Examiner-verified 2015–2025</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt style={{ color: "var(--dim)" }}>Dispatch</dt>
-                  <dd className="font-medium">24h nationwide courier</dd>
-                </div>
-              </dl>
-              <div
-                className="h-3 rounded-full"
-                style={{
-                  background:
-                    "linear-gradient(90deg, var(--oak), var(--oak-2), var(--oak-3))",
-                }}
-              />
-            </div>
           </div>
         </div>
       </section>

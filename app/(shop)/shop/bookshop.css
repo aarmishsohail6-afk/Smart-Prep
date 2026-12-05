@@ -606,14 +606,14 @@
 
 /* ---- Shelf-by-shelf, customer pick, visit, footer word, cover swing ---- */
 .shop-bookshop .bs-row { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: clamp(20px, 4vw, 60px); align-items: end; margin-bottom: clamp(40px, 6vw, 80px); }
-.shop-bookshop .bs-stage { position: relative; height: clamp(260px, 30vw, 360px); touch-action: pan-y; }
+.shop-bookshop .bs-stage { position: relative; height: clamp(280px, 32vw, 380px); touch-action: pan-y; }
 .shop-bookshop .bs-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .shop-bookshop .bs-board { position: absolute; left: 0; right: 0; bottom: 8px; height: 14px; border-radius: 2px; background: linear-gradient(#d8c3a3, #c9b598 55%, #baa88c); box-shadow: 0 18px 22px -14px rgba(var(--shadow-warm), 0.5); }
 .shop-bookshop .bs-stage.is-spin { height: clamp(320px, 46vw, 540px); }
 .shop-bookshop .bs-fail { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 13px; }
 .shop-bookshop .bs-visit { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(30px, 6vw, 100px); align-items: center; }
-.shop-bookshop .bs-ph { aspect-ratio: 4/3; border-radius: 40px; background: radial-gradient(80% 70% at 50% 30%, color-mix(in srgb, var(--page) 90%, #fff), var(--paper-2)); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; text-align: center; color: var(--dim); font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; }
-.shop-bookshop .bs-ph span { display: block; font-style: italic; font-size: 40px; letter-spacing: 0; text-transform: none; color: var(--accent); margin-bottom: 6px; }
+.shop-bookshop .bs-ph { --open: 1; position: relative; overflow: hidden; aspect-ratio: 5/6; max-height: 78svh; width: 100%; border-radius: 40px; background: var(--paper-2); will-change: clip-path; clip-path: inset(calc((1 - var(--open)) * 14%) calc((1 - var(--open)) * 16%) round 40px); }
+.shop-bookshop .bs-ph-img { object-fit: cover; object-position: 50% 30%; transform: scale(calc(1.18 - 0.18 * var(--open))); will-change: transform; }
 @media (max-width: 899px) { .shop-bookshop .bs-visit { grid-template-columns: 1fr; } }
 @media (max-width: 759px) { .shop-bookshop .bs-row { grid-template-columns: 1fr; } }
 .shop-bookshop .foot-word { font-family: var(--font-serif); font-style: italic; font-weight: 300; letter-spacing: -0.04em; line-height: 0.8; font-size: clamp(40px, 9.6vw, 170px); color: var(--accent); text-align: center; white-space: nowrap; padding: 50px 0 0.1em; overflow: hidden; }
@@ -629,7 +629,7 @@
 @keyframes bs-tip-in { from { opacity: 0; margin-top: 8px; } to { opacity: 1; margin-top: 0; } }
 
 /* ---- Hero: "Open the book" disc over the centred book (hero only) ---- */
-.shop-bookshop .ah-stage { position: relative; }
+.shop-bookshop .ah-stage { position: relative; min-height: clamp(400px, 60vh, 600px); }
 .shop-bookshop .ah-open { position: absolute; z-index: 4; width: 74px; height: 74px; margin: -37px 0 0 -37px; left: 50%; top: 50%; border-radius: 50%; background: var(--accent); color: var(--page); display: grid; place-items: center; text-align: center; font-size: 10px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.5; pointer-events: none; opacity: 0; transform: scale(0.6); transition: opacity 0.35s, transform 0.5s var(--ease); }
 .shop-bookshop .ah-stage.is-hover-centre .ah-open { opacity: 1; transform: scale(1); }
 
@@ -637,7 +637,8 @@
 .shop-bookshop .bs-pick-wrap { position: relative; height: 250svh; background: var(--paper-2); }
 .shop-bookshop .bs-pick { position: sticky; top: 0; height: 100svh; overflow: hidden; display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: clamp(30px, 6vw, 100px); padding: calc(var(--nav) + 20px) var(--pad) 40px; }
 .shop-bookshop .bs-pick .bs-stage.is-spin { height: min(100%, 560px); }
-.shop-bookshop .bs-pick-text { will-change: opacity, transform; }
+.shop-bookshop .bs-w { color: color-mix(in srgb, var(--ink) calc(var(--w, 0) * 100%), color-mix(in srgb, var(--ink) 14%, var(--paper-2))); }
+@media (prefers-reduced-motion: reduce) { .shop-bookshop .bs-w { color: var(--ink); } .shop-bookshop .bs-ph { clip-path: none; } .shop-bookshop .bs-ph-img { transform: none; } }
 .shop-bookshop .bs-cta { opacity: 0; transform: translateY(26px); transition: opacity 0.7s var(--ease), transform 0.9s var(--ease), background-color 0.35s, color 0.35s; }
 .shop-bookshop .bs-cta.on { opacity: 1; transform: none; }
 @media (hover: hover) { .shop-bookshop .btn-paper.bs-cta.on:hover { transform: translateY(-2px); } }

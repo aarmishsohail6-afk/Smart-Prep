@@ -21,6 +21,10 @@ const PICK: BookshopItem = {
 };
 const ITEMS = [{ cover: PICK.image }];
 
+const QUOTE =
+  "I stopped panicking before Physics papers. The notes explained each topic exactly the way the paper asked, and the past papers showed me my mistakes. I went from a B to an A in one term.";
+const WORDS = QUOTE.split(" ");
+
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a));
@@ -34,7 +38,7 @@ const smooth = (a: number, b: number, v: number) => {
  */
 export default function CustomerPick({ onOpenBook }: { onOpenBook: (b: BookshopItem, origin?: BookOrigin) => void }) {
   const wrapRef = useRef<HTMLElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
+  const wordRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const ctrl = useRef<SceneController | null>(null);
   const progress = useRef(0);
   const [cta, setCta] = useState(false);
@@ -53,12 +57,11 @@ export default function CustomerPick({ onOpenBook }: { onOpenBook: (b: BookshopI
         p = clamp(-r.top / Math.max(1, r.height - window.innerHeight));
       }
       progress.current = p;
-      const t = smooth(0.12, 0.8, p);
-      const el = textRef.current;
-      if (el) {
-        el.style.opacity = String(0.1 + 0.9 * t);
-        el.style.transform = `translateY(${((1 - t) * 26).toFixed(1)}px)`;
-      }
+      // words light up one after another as the page scrolls (first to last)
+      const t = smooth(0.1, 0.82, p) * (WORDS.length + 3);
+      wordRefs.current.forEach((w, i) => {
+        if (w) w.style.setProperty("--w", clamp(t - i).toFixed(3));
+      });
       const want = shown ? p > 0.82 : p > 0.92; // small hysteresis so the buttons don't flicker
       if (want !== shown) {
         shown = want;
@@ -82,12 +85,16 @@ export default function CustomerPick({ onOpenBook }: { onOpenBook: (b: BookshopI
     <section className="bs-pick-wrap" ref={wrapRef} aria-label="What a student said">
       <div className="bs-pick">
         <BookStage mode="scroll" items={ITEMS} getProgress={() => progress.current} controllerRef={ctrl} />
-        <div ref={textRef} className="bs-pick-text" style={{ opacity: 0.1 }}>
+        <div className="bs-pick-text">
           <p className="eyebrow">What a student said</p>
           <blockquote style={{ margin: "18px 0 22px" }}>
             <span className="serif" style={{ display: "block", fontSize: 90, lineHeight: 0.6, height: 40, color: "var(--accent)" }}>“</span>
-            <p className="serif" style={{ fontSize: "clamp(20px,2.3vw,32px)", lineHeight: 1.3, letterSpacing: "-0.01em" }}>
-              I stopped panicking before Physics papers. The notes explained each topic exactly the way the paper asked, and the past papers showed me my mistakes. I went from a B to an A in one term.
+            <p className="serif bs-quote" aria-label={QUOTE} style={{ fontSize: "clamp(20px,2.3vw,32px)", lineHeight: 1.3, letterSpacing: "-0.01em" }}>
+              {WORDS.map((w, i) => (
+                <span key={i} aria-hidden="true" className="bs-w" ref={(el) => { wordRefs.current[i] = el; }}>
+                  {w}{" "}
+                </span>
+              ))}
             </p>
             <cite style={{ display: "block", marginTop: 16, fontStyle: "normal", fontSize: 13, color: "var(--dim)" }}>— Hira A., Grade 10, Karachi</cite>
           </blockquote>
