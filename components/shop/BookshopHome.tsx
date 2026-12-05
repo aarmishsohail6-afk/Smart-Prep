@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, ShoppingBag, Sparkles } from "lucide-react";
+import { BookOpen, ShoppingBag, Sparkles } from "lucide-react";
 import BookArcHero from "@/components/shop/BookArcHero";
 import OpenBookModal, { BookshopItem } from "@/components/shop/OpenBookModal";
+import BookShelves from "@/components/shop/BookShelves";
+import CustomerPick from "@/components/shop/CustomerPick";
+import VisitSection from "@/components/shop/VisitSection";
 import { useCartStore } from "@/store/cart";
 import { useUIStore } from "@/store/ui";
 import { toast } from "sonner";
@@ -245,7 +248,7 @@ function mapProductToBook(product: ApiProduct, idx: number): BookshopItem {
 
 export default function BookshopHome() {
   const [products, setProducts] = useState<ApiProduct[]>([]);
-  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [, setCategories] = useState<ApiCategory[]>([]);
   const [readerBook, setReaderBook] = useState<BookshopItem | null>(null);
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -338,80 +341,11 @@ export default function BookshopHome() {
       {/* Oak shelf ledge */}
       <div className="oak-ledge" aria-hidden="true" />
 
-      {/* 2. Browse by Syllabus / Category */}
-      <section className="paper-section" aria-labelledby="shelves-heading">
-        <div className="max-w-[1360px] mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <p className="eyebrow">By Examination Board</p>
-              <h2
-                id="shelves-heading"
-                className="serif mt-2"
-                style={{
-                  fontSize: "clamp(28px, 3.6vw, 44px)",
-                  lineHeight: 1.06,
-                  letterSpacing: "-0.02em",
-                }}
-              >
-                Walk the <em>subject shelves</em>
-              </h2>
-            </div>
-            <Link href="/products" className="uline self-start sm:self-auto">
-              View all titles →
-            </Link>
-          </div>
+      {/* 2. Shelf by shelf: Past Papers, Notes, SLOs (3D books) */}
+      <BookShelves onOpenBook={setReaderBook} />
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5">
-            {(categories.length > 0
-              ? categories.slice(0, 4)
-              : [
-                  { id: "c1", name: "O-Level Guides", slug: "o-level" },
-                  { id: "c2", name: "A-Level Editions", slug: "a-level" },
-                  { id: "c3", name: "MDCAT & ECAT", slug: "entry-tests" },
-                  { id: "c4", name: "Solved Past Papers", slug: "past-papers" },
-                ]
-            ).map((cat, idx) => (
-              <Link
-                key={cat.id}
-                href={
-                  categories.length > 0
-                    ? `/products?category=${cat.slug}`
-                    : `/products`
-                }
-                className="paper-card p-5 sm:p-6 flex flex-col justify-between min-h-[150px] group"
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className="w-3 h-8 rounded-sm"
-                    style={{
-                      background: SPINE_PALETTE[idx % SPINE_PALETTE.length],
-                    }}
-                  />
-                  <span className="cap mono" style={{ color: "var(--dim)" }}>
-                    0{idx + 1}
-                  </span>
-                </div>
-                <div className="mt-6 flex items-end justify-between gap-2">
-                  <div>
-                    <h3 className="serif text-xl leading-tight group-hover:text-[var(--accent)] transition-colors">
-                      {cat.name}
-                    </h3>
-                    {"_count" in cat && cat._count?.products !== undefined && (
-                      <p className="text-xs mt-1" style={{ color: "var(--dim)" }}>
-                        {cat._count.products} editions
-                      </p>
-                    )}
-                  </div>
-                  <ArrowRight
-                    className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-1"
-                    style={{ color: "var(--accent)" }}
-                  />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* 2b. Customer review pick */}
+      <CustomerPick onOpenBook={setReaderBook} />
 
       {/* 3. Selected Editions Grid */}
       <section
@@ -612,6 +546,8 @@ export default function BookshopHome() {
           </div>
         </div>
       </section>
+
+      <VisitSection />
 
       {/* 5. Bookshop Dispatches (Newsletter) */}
       <section

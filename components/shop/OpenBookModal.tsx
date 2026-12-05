@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { X, BookOpen, ShoppingBag, Check } from "lucide-react";
+import { X, ShoppingBag, Check } from "lucide-react";
 import { useCartStore } from "@/store/cart";
 import { useUIStore } from "@/store/ui";
 
@@ -52,6 +52,17 @@ export default function OpenBookModal({ book, onClose }: OpenBookModalProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [book, onClose]);
 
+  // Cover swing: the closed cover hinges open from the spine (desktop spread only)
+  const [swung, setSwung] = useState(false);
+  useEffect(() => {
+    setSwung(false);
+    if (!book) return;
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setSwung(true)); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book?.id]);
+
   if (!book) return null;
 
   const activeFormat = FORMATS.find((f) => f.id === format) || FORMATS[0];
@@ -88,7 +99,7 @@ export default function OpenBookModal({ book, onClose }: OpenBookModalProps) {
       aria-label={book.title}
     >
       <div
-        className="w-full max-w-4xl overflow-hidden grid grid-cols-1 md:grid-cols-2"
+        className="w-full max-w-4xl overflow-hidden grid grid-cols-1 md:grid-cols-2 relative"
         style={{
           background: "var(--page)",
           color: "var(--ink)",
@@ -98,6 +109,18 @@ export default function OpenBookModal({ book, onClose }: OpenBookModalProps) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        <div
+          aria-hidden="true"
+          className="ob-swing hidden md:flex"
+          style={{
+            position: "absolute", top: 0, left: "50%", width: "50%", height: "100%", zIndex: 5, pointerEvents: "none",
+            transformOrigin: "0 50%", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
+            transform: `perspective(2600px) rotateY(${swung ? -170 : 0}deg)`,
+            transition: "transform 1.1s var(--ease-io)",
+            background: book.image ? `${book.spineColor} url(${book.image}) center/cover` : book.spineColor,
+            boxShadow: "inset 8px 0 14px -6px rgba(0,0,0,0.35)",
+          }}
+        />
         {/* Left page: Specimen spread */}
         <div
           className="p-6 sm:p-8 flex flex-col justify-between relative"

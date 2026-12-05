@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import FooterWord from "@/components/shop/FooterWord";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Search, ShoppingBag, Menu, X, User } from "lucide-react";
@@ -212,6 +213,8 @@ export function BookshopFooter() {
             </div>
           </div>
         </div>
+
+        <FooterWord />
 
         <div
           className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs"
