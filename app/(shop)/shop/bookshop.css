@@ -326,6 +326,37 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* Hero photo background: 90% opacity, faded at top and bottom edges */
+.shop-bookshop .ah-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 18%,
+    #000 72%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 18%,
+    #000 72%,
+    transparent 100%
+  );
+}
+
+.shop-bookshop .ah-bg-img {
+  position: absolute;
+  inset: -30px; /* oversize so parallax drift never exposes edges */
+  background: url("/images/hero-bg.jpg") center / cover no-repeat;
+  opacity: 0.9;
+  will-change: transform;
+}
+
 .shop-bookshop .ah-shaft {
   position: absolute;
   inset: -12% -6% auto 28%;

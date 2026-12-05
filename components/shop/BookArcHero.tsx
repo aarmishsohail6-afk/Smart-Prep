@@ -18,6 +18,8 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dustRef = useRef<HTMLCanvasElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const bgRef = useRef<HTMLDivElement>(null);
   const targetIndexRef = useRef(Math.floor((books.length - 1) / 2));
   const targetFloat = useRef(Math.floor((books.length - 1) / 2)); // the arc position the 3D scene eases toward
   const ctrlRef = useRef<{ originFor: (i: number) => BookOrigin } | null>(null);
@@ -46,6 +48,48 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
     targetFloat.current = idx;
     targetIndexRef.current = idx;
     setActiveIndex(idx);
+  }, []);
+
+  // Background photo drifts slightly in the same direction as the cursor
+  useEffect(() => {
+    const section = sectionRef.current;
+    const bg = bgRef.current;
+    if (!section || !bg) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const MAX = 18; // max drift in px
+    let tx = 0;
+    let ty = 0;
+    let cx = 0;
+    let cy = 0;
+    let rafId = 0;
+
+    const onMove = (e: PointerEvent) => {
+      const r = section.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / r.width - 0.5) * 2; // -1..1
+      const ny = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      tx = Math.max(-1, Math.min(1, nx)) * MAX;
+      ty = Math.max(-1, Math.min(1, ny)) * MAX;
+    };
+    const onLeave = () => {
+      tx = 0;
+      ty = 0;
+    };
+    const tick = () => {
+      cx += (tx - cx) * 0.06;
+      cy += (ty - cy) * 0.06;
+      bg.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    section.addEventListener("pointermove", onMove);
+    section.addEventListener("pointerleave", onLeave);
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      section.removeEventListener("pointermove", onMove);
+      section.removeEventListener("pointerleave", onLeave);
+      cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Subtle floating dust motes in the warm sunlit shaft
@@ -408,7 +452,14 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
   };
 
   return (
-    <section className="ah wall" aria-label="Featured bookshop shelf">
+    <section
+      ref={sectionRef}
+      className="ah wall"
+      aria-label="Featured bookshop shelf"
+    >
+      <div className="ah-bg" aria-hidden="true">
+        <div ref={bgRef} className="ah-bg-img" />
+      </div>
       <div className="ah-shaft" aria-hidden="true" />
       <canvas ref={dustRef} className="ah-dust" aria-hidden="true" />
 
