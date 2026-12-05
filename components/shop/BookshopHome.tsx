@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import BookCard from "@/components/shop/BookCard";
+import BookCardGrid from "@/components/shop/BookCardGrid";
 import BookArcHero from "@/components/shop/BookArcHero";
 import OpenBookModal, { type BookOrigin, type BookshopItem } from "@/components/shop/OpenBookModal";
 import BookShelves from "@/components/shop/BookShelves";
@@ -285,9 +285,9 @@ export default function BookshopHome() {
 
   const shelfProducts = useMemo(() => {
     if (products.length > 0) {
-      return products.slice(0, 6).map(mapProductToBook);
+      return products.slice(0, 8).map(mapProductToBook);
     }
-    return CURATED_FALLBACK_BOOKS.slice(0, 6);
+    return CURATED_FALLBACK_BOOKS.slice(0, 8);
   }, [products]);
 
   const handleNewsletter = async (e: React.FormEvent) => {
@@ -356,11 +356,7 @@ export default function BookshopHome() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-10 sm:gap-x-6">
-            {shelfProducts.map((book, i) => (
-              <BookCard key={book.id} book={book} index={i % 3} onPreview={openReader} />
-            ))}
-          </div>
+          <BookCardGrid books={shelfProducts} onPreview={openReader} />
         </div>
       </section>
 

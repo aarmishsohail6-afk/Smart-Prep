@@ -1,28 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import Link from "next/link";
-import { useCartStore } from "@/store/cart";
-import { flyToBag } from "@/lib/flyToBag";
-import type { BookOrigin, BookshopItem } from "@/components/shop/OpenBookModal";
-
-/** Delay after landing before the book re-appears in its card. */
-const RETURN_MS = 2600;
+import type { BookshopItem } from "@/components/shop/OpenBookModal";
 
 interface Props {
   book: BookshopItem;
-  index?: number;
-  onPreview: (b: BookshopItem, origin?: BookOrigin) => void;
+  index: number;
+  /** the tile the shared 3D canvas draws this book over */
+  picRef: Ref<HTMLDivElement>;
+  /** CSS book, used only if WebGL / the model fails to load */
+  fallback?: boolean;
+  pbRef?: Ref<HTMLDivElement>;
+  frontRef?: Ref<HTMLDivElement>;
+  away: boolean;
+  onHover: (on: boolean) => void;
+  onPreview: () => void;
+  onAdd: () => void;
 }
 
-export default function BookCard({ book, index = 0, onPreview }: Props) {
-  const addItem = useCartStore((s) => s.addItem);
-  const [away, setAway] = useState(false);
-  const [inView, setInView] = useState(false);
+export default function BookCard({ book, index, picRef, fallback, pbRef, frontRef, away, onHover, onPreview, onAdd }: Props) {
   const rootRef = useRef<HTMLElement>(null);
-  const frontRef = useRef<HTMLDivElement>(null);
-  const pbRef = useRef<HTMLDivElement>(null);
-  const timer = useRef<number>();
+  const [inView, setInView] = useState(false);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -40,42 +39,6 @@ export default function BookCard({ book, index = 0, onPreview }: Props) {
     return () => io.disconnect();
   }, []);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  // the reader flies this book out of the card, and back into it on close
-  const preview = () =>
-    onPreview(book, {
-      rect: () => {
-        const r = (pbRef.current || rootRef.current!).getBoundingClientRect();
-        return { left: r.left, top: r.top, width: r.width, height: r.height };
-      },
-      hide: (h) => {
-        if (pbRef.current) pbRef.current.style.visibility = h ? "hidden" : "";
-      },
-    });
-
-  const handleAdd = () => {
-    if (away) return;
-    const front = frontRef.current;
-    const from = front?.getBoundingClientRect();
-    setAway(true); // the book leaves its block while the flyer travels
-    const land = () => {
-      addItem({
-        id: book.id,
-        productId: book.id,
-        name: book.title,
-        unitPrice: book.price,
-        quantity: 1,
-        image: book.image || "/images/placeholder.png",
-        variant: "Paperback (90 gsm)",
-        stock: book.stock ?? 25,
-      });
-      timer.current = window.setTimeout(() => setAway(false), RETURN_MS);
-    };
-    if (from) flyToBag({ from, clone: front, image: book.image, color: book.spineColor, onLand: land });
-    else land();
-  };
-
   const cover = book.image
     ? { background: `${book.spineColor} url("${book.image}") center/cover` }
     : { background: book.spineColor };
@@ -84,24 +47,30 @@ export default function BookCard({ book, index = 0, onPreview }: Props) {
     <article
       ref={rootRef}
       className={`pc ${away ? "is-away" : ""} ${inView ? "is-in" : ""}`}
-      style={{ ["--k" as string]: index }}
+      style={{ ["--k" as string]: index % 4 }}
+      onMouseEnter={() => onHover(true)}
+      onMouseLeave={() => onHover(false)}
+      onFocus={() => onHover(true)}
+      onBlur={() => onHover(false)}
     >
-      <div className="pc-pic" onClick={preview}>
-        <div ref={pbRef} className="pb" aria-hidden="true">
-          <div className="pb-face pb-back" style={{ background: book.spineColor }} />
-          <div className="pb-face pb-spine" style={{ background: book.spineColor }}>
-            <span>{book.title}</span>
+      <div ref={picRef} className="pc-pic" onClick={onPreview}>
+        {fallback && (
+          <div ref={pbRef} className="pb" aria-hidden="true">
+            <div className="pb-face pb-back" style={{ background: book.spineColor }} />
+            <div className="pb-face pb-spine" style={{ background: book.spineColor }}>
+              <span>{book.title}</span>
+            </div>
+            <div className="pb-face pb-pages" />
+            <div ref={frontRef} className="pb-face pb-front" style={cover}>
+              {!book.image && (
+                <div className="pb-cover-text">
+                  <small>{book.pages}p</small>
+                  <b>{book.title}</b>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="pb-face pb-pages" />
-          <div ref={frontRef} className="pb-face pb-front" style={cover}>
-            {!book.image && (
-              <div className="pb-cover-text">
-                <small>{book.pages}p</small>
-                <b>{book.title}</b>
-              </div>
-            )}
-          </div>
-        </div>
+        )}
       </div>
 
       <div className="pc-meta">
@@ -112,10 +81,10 @@ export default function BookCard({ book, index = 0, onPreview }: Props) {
         <p className="pc-sub">{book.subtitle}</p>
         <p className="pc-price">Rs {book.price.toLocaleString()}</p>
         <div className="pc-btns">
-          <button type="button" className="pc-btn" onClick={preview}>
+          <button type="button" className="pc-btn" onClick={onPreview}>
             First line
           </button>
-          <button type="button" className="pc-btn is-solid" onClick={handleAdd} disabled={away}>
+          <button type="button" className="pc-btn is-solid" onClick={onAdd} disabled={away}>
             {away ? "Added" : "Add"}
           </button>
         </div>

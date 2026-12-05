@@ -12,6 +12,8 @@ export interface FlyOptions {
   /** Fallbacks when there is nothing to clone. */
   image?: string;
   color?: string;
+  /** `image` is a transparent render of the 3D book: no card background, shadow or crop */
+  model?: boolean;
   onLand?: () => void;
 }
 
@@ -31,7 +33,7 @@ export function bumpBag() {
   window.setTimeout(() => el.classList.remove("is-bump"), 600);
 }
 
-export function flyToBag({ from, clone, image, color, onLand }: FlyOptions): void {
+export function flyToBag({ from, clone, image, color, model, onLand }: FlyOptions): void {
   const target = getBagTarget();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const land = () => {
@@ -53,7 +55,9 @@ export function flyToBag({ from, clone, image, color, onLand }: FlyOptions): voi
     flyer = clone.cloneNode(true) as HTMLElement;
   } else {
     flyer = document.createElement("div");
-    flyer.style.background = image
+    flyer.style.background = model && image
+      ? `url("${image}") center/contain no-repeat`
+      : image
       ? `${color || "#b9a68a"} url("${image}") center/cover`
       : color || "#b9a68a";
   }
@@ -72,8 +76,9 @@ export function flyToBag({ from, clone, image, color, onLand }: FlyOptions): voi
     zIndex: "9999",
     pointerEvents: "none",
     transformOrigin: "50% 50%",
-    borderRadius: "4px 2px 2px 4px",
-    boxShadow: "0 18px 40px -16px rgba(70,48,25,.5)",
+    borderRadius: model ? "0" : "4px 2px 2px 4px",
+    boxShadow: model ? "none" : "0 18px 40px -16px rgba(70,48,25,.5)",
+    filter: model ? "drop-shadow(0 14px 18px rgba(70,48,25,.35))" : "",
     willChange: "transform, opacity",
     transform: "none",
     opacity: "1",
@@ -89,7 +94,9 @@ export function flyToBag({ from, clone, image, color, onLand }: FlyOptions): voi
         opacity: 1,
         offset: 0.5,
       },
-      { transform: `translate(${dx}px,${dy}px) scale(.12) rotate(-18deg)`, opacity: 0.9, offset: 1 },
+      // gets small and fades out as it reaches the icon
+      { transform: `translate(${dx * 0.9}px,${dy * 0.9}px) scale(.2) rotate(-18deg)`, opacity: 0.7, offset: 0.85 },
+      { transform: `translate(${dx}px,${dy}px) scale(.08) rotate(-18deg)`, opacity: 0, offset: 1 },
     ],
     { duration: FLY_MS, easing: FLY_EASE, fill: "forwards" }
   );

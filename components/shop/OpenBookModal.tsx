@@ -45,6 +45,7 @@ export default function OpenBookModal({ book, origin, onClose }: OpenBookModalPr
   const [added, setAdded] = useState(false);
   const [on, setOn] = useState(false); // backdrop + book mounted in view
   const [open, setOpen] = useState(false); // cover swung open
+  const [shutting, setShutting] = useState(false); // closing: the normal page stays until the cover has shut
   const addItem = useCartStore((s) => s.addItem);
 
   const flyRef = useRef<HTMLDivElement>(null);
@@ -89,6 +90,7 @@ export default function OpenBookModal({ book, origin, onClose }: OpenBookModalPr
   useLayoutEffect(() => {
     clearTimers();
     closing.current = false;
+    setShutting(false);
     setOn(false);
     setOpen(false);
     if (!book) return;
@@ -139,6 +141,7 @@ export default function OpenBookModal({ book, origin, onClose }: OpenBookModalPr
         bagLand?.();
         return finish();
       }
+      setShutting(true);
       setOpen(false); // beat 1: cover swings shut (1.1s)
       later(
         () => {
@@ -208,7 +211,7 @@ export default function OpenBookModal({ book, origin, onClose }: OpenBookModalPr
 
   return (
     <div
-      className={`reader${on ? " is-on" : ""}${open ? " is-open" : ""}`}
+      className={`reader${on ? " is-on" : ""}${open ? " is-open" : ""}${shutting ? " is-closing" : ""}`}
       onClick={() => requestClose()}
       role="dialog"
       aria-modal="true"

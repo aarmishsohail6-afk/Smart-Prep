@@ -770,6 +770,17 @@
   .shop-bookshop .pc:hover .pc-btn.is-solid:not(:disabled), .shop-bookshop .pc-btn.is-solid:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
 }
 
+/* ---- Product grid: one shared WebGL canvas draws the book models over the tiles ---- */
+.shop-bookshop .pcg { position: relative; }
+.shop-bookshop .pcg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+
+/* ---- Reader closing: the normal-size page stays until the cover has shut (never the wide blank page) ---- */
+@keyframes ob-gone { to { opacity: 0; } }
+.shop-bookshop .reader.is-closing .ob-right { opacity: 1; box-shadow: 0 44px 90px -34px rgba(var(--shadow-warm), 0.6); animation: ob-gone 0.2s linear 0.9s forwards; }
+.shop-bookshop .reader.is-closing .ob-right::before { opacity: 1; }
+.shop-bookshop .reader.is-closing .ob-up { opacity: 1; transform: none; transition: none; }
+@media (min-width: 768px) { .shop-bookshop .reader.is-closing:not(.is-open) .ob-right { top: 0; height: 100%; width: 50%; } }
+
 /* ---- Bag animations: count pop, icon bump, fly-to-bag ---- */
 @keyframes bag-pop { 0% { transform: scale(.4); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
 @keyframes bag-bump { 40% { transform: scale(1.18); } 75% { transform: scale(.95); } 100% { transform: scale(1); } }
