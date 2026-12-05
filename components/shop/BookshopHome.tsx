@@ -163,6 +163,60 @@ const CURATED_FALLBACK_BOOKS: BookshopItem[] = [
   },
 ];
 
+const HERO_BOOKS: BookshopItem[] = [
+  {
+    id: "sps-english-past-papers",
+    title: "English",
+    subtitle: "Unsolved Past Papers",
+    board: "AKU-EB · Grade IX–XII",
+    price: 650,
+    spineColor: "#3F4B57",
+    image: "/images/covers/english.jpg",
+    pages: 190,
+    excerpt: "Every past question, left blank for you to answer.",
+    toc: [
+      "Reading comprehension papers",
+      "Writing & composition papers",
+      "Grammar and usage papers",
+      "Year-wise unsolved sets",
+    ],
+  },
+  {
+    id: "sps-physics-past-papers",
+    title: "Physics",
+    subtitle: "Past Papers",
+    board: "AKU-EB · Grade IX–X",
+    price: 850,
+    spineColor: "#4A3D33",
+    image: "/images/covers/physics.jpg",
+    pages: 190,
+    excerpt: "Every past question, left blank for you to answer.",
+    toc: [
+      "Mechanics and forces",
+      "Electricity and magnetism",
+      "Waves, light and atomic physics",
+      "Year-wise unsolved sets",
+    ],
+  },
+  {
+    id: "sps-urdu-past-papers",
+    title: "Urdu",
+    subtitle: "Unsolved Past Papers",
+    board: "AKU-EB · Grade IX–XII",
+    price: 950,
+    spineColor: "#9C4A2F",
+    image: "/images/covers/urdu.jpg",
+    pages: 190,
+    excerpt: "Every past question, left blank for you to answer.",
+    toc: [
+      "Comprehension and summary",
+      "Composition and letters",
+      "Grammar and idioms",
+      "Year-wise unsolved sets",
+    ],
+  },
+];
+
 function mapProductToBook(product: ApiProduct, idx: number): BookshopItem {
   return {
     id: product.id,
@@ -227,12 +281,8 @@ export default function BookshopHome() {
     };
   }, []);
 
-  const heroBooks = useMemo(() => {
-    if (products.length >= 3) {
-      return products.slice(0, 7).map(mapProductToBook);
-    }
-    return CURATED_FALLBACK_BOOKS;
-  }, [products]);
+  // The three covers on the arc (artwork lives in /public/images/covers)
+  const heroBooks = HERO_BOOKS;
 
   const shelfProducts = useMemo(() => {
     if (products.length > 0) {

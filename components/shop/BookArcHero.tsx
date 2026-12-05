@@ -13,17 +13,16 @@ interface BookArcHeroProps {
 }
 
 export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(Math.floor((books.length - 1) / 2));
   const [webglReady, setWebglReady] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dustRef = useRef<HTMLCanvasElement>(null);
-  const targetIndexRef = useRef(0);
-  const dragRef = useRef<{ active: boolean; startX: number }>({
-    active: false,
-    startX: 0,
-  });
-
+  const targetIndexRef = useRef(Math.floor((books.length - 1) / 2));
+  const targetFloat = useRef(Math.floor((books.length - 1) / 2)); // the arc position the 3D scene eases toward
+  const onOpenRef = useRef(onOpenBook);
+  onOpenRef.current = onOpenBook;
+  
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useUIStore((s) => s.openCart);
 
@@ -33,18 +32,18 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
   const stepBook = useCallback(
     (delta: number) => {
       if (!count) return;
-      setActiveIndex((prev) => {
-        const next = (prev + delta + count) % count;
-        targetIndexRef.current = next;
-        return next;
-      });
+      const next = Math.min(count - 1, Math.max(0, Math.round(targetFloat.current) + delta));
+      targetFloat.current = next;
+      targetIndexRef.current = next;
+      setActiveIndex(next);
     },
     [count]
   );
 
   const selectBook = useCallback((idx: number) => {
-    setActiveIndex(idx);
+    targetFloat.current = idx;
     targetIndexRef.current = idx;
+    setActiveIndex(idx);
   }, []);
 
   // Subtle floating dust motes in the warm sunlit shaft
@@ -98,7 +97,8 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
     };
   }, []);
 
-  // Three.js 3D Book Arc with /models/pak_studies_book_v2.glb + procedural fallback
+  // Three.js book arc: one canvas, camera matched to a CSS-style perspective (1100px),
+  // one clone of /models/book.glb per book, cover art swapped per book.
   useEffect(() => {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
@@ -106,200 +106,252 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
 
     let disposed = false;
     let rafId = 0;
-    let renderer: import("three").WebGLRenderer | null = null;
+    let cleanup: (() => void) | null = null;
 
-    const initThree = async () => {
+    const init = async () => {
       try {
         const THREE = await import("three");
         const { GLTFLoader } = await import(
           "three/examples/jsm/loaders/GLTFLoader.js"
         );
+        const { RoomEnvironment } = await import(
+          "three/examples/jsm/environments/RoomEnvironment.js"
+        );
         if (disposed) return;
 
-        const scene = new THREE.Scene();
-        const width = stage.clientWidth || 800;
-        const height = stage.clientHeight || 440;
+        const N = books.length;
+        const MR = 0.708; // model width / height
+        const MT = 0.05; // model thickness / height
+        const PERSP = 1100;
+        const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+        const ease = (t: number) =>
+          t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-        const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-        camera.position.set(0, 0.55, 6.9);
-        camera.lookAt(0, 0.05, 0);
+        const info = books.map((b, i) => {
+          let h = i * 7;
+          for (const ch of b.id) h = (h * 31 + ch.charCodeAt(0)) % 997;
+          return { s: 0.93 + (h % 5) / 70 };
+        });
 
-        renderer = new THREE.WebGLRenderer({
+        const renderer = new THREE.WebGLRenderer({
           canvas,
           alpha: true,
           antialias: true,
-          powerPreference: "high-performance",
         });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(width, height, false);
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.08;
+        renderer.setClearColor(0x000000, 0);
+        const scene = new THREE.Scene();
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.6;
+        const key = new THREE.DirectionalLight(0xfff3e2, 1.9);
+        key.position.set(-600, 700, 900);
+        scene.add(key);
+        const fill = new THREE.DirectionalLight(0xdfe8ff, 0.5);
+        fill.position.set(700, 100, 500);
+        scene.add(fill);
+        const cam = new THREE.PerspectiveCamera();
+        cam.position.z = PERSP;
 
-        // Warm bookshop daylighting
-        const hemi = new THREE.HemisphereLight(0xfbf8f1, 0xd8c3a3, 1.35);
-        scene.add(hemi);
-
-        const keyLight = new THREE.DirectionalLight(0xfff7e8, 2.0);
-        keyLight.position.set(4.5, 6.2, 5.5);
-        scene.add(keyLight);
-
-        const rimLight = new THREE.DirectionalLight(0xd8c3a3, 0.9);
-        rimLight.position.set(-5.0, 2.5, -3.5);
-        scene.add(rimLight);
-
-        const arcGroup = new THREE.Group();
-        scene.add(arcGroup);
-
-        // Create procedural book fallback mesh first so stage is never blank
-        const createFallbackBook = (colorHex: string) => {
+        const groups = books.map(() => {
           const g = new THREE.Group();
-          const coverMat = new THREE.MeshStandardMaterial({
-            color: new THREE.Color(colorHex),
-            roughness: 0.62,
-            metalness: 0.04,
-          });
-          const pagesMat = new THREE.MeshStandardMaterial({
-            color: 0xfbf8f1,
-            roughness: 0.88,
-          });
-          const spineGeo = new THREE.BoxGeometry(1.18, 1.68, 0.24);
-          const coverMesh = new THREE.Mesh(spineGeo, coverMat);
-          const pagesGeo = new THREE.BoxGeometry(1.12, 1.6, 0.21);
-          const pagesMesh = new THREE.Mesh(pagesGeo, pagesMat);
-          pagesMesh.position.x = 0.04;
-          g.add(coverMesh);
-          g.add(pagesMesh);
+          g.visible = false;
+          scene.add(g);
           return g;
-        };
-
-        const bookSlots: import("three").Group[] = books.map((b) => {
-          const slot = new THREE.Group();
-          slot.add(createFallbackBook(b.spineColor));
-          arcGroup.add(slot);
-          return slot;
         });
 
+        let hgt = 1;
+        const gltf = await new GLTFLoader().loadAsync("/models/book.glb");
+        if (disposed) {
+          renderer.dispose();
+          return;
+        }
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const ctr = box.getCenter(new THREE.Vector3());
+        hgt = box.getSize(new THREE.Vector3()).y || 1;
+
+        const texLoader = new THREE.TextureLoader();
+        books.forEach((b, i) => {
+          const m = model.clone(true);
+          m.position.sub(ctr);
+          groups[i].add(m);
+          m.traverse((o) => {
+            const mesh = o as import("three").Mesh;
+            if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+            if (mesh.material.name === "Cover_Print" && b.image) {
+              const cm = (mesh.material as import("three").MeshPhysicalMaterial).clone();
+              mesh.material = cm;
+              texLoader.load(b.image, (t) => {
+                if (disposed) return;
+                t.colorSpace = THREE.SRGBColorSpace;
+                t.flipY = false;
+                t.anisotropy = 8;
+                const img = t.image as HTMLImageElement;
+                const k = Math.min(1, img.width / img.height / MR);
+                t.repeat.set(k, 1);
+                t.offset.set((1 - k) / 2, 0);
+                t.needsUpdate = true;
+                cm.map = t;
+                cm.needsUpdate = true;
+              });
+            }
+          });
+          groups[i].visible = true;
+        });
         setWebglReady(true);
 
-        // Load pak_studies_book_v2.glb and clone onto each slot
-        const loader = new GLTFLoader();
-        loader.load(
-          "/models/pak_studies_book_v2.glb",
-          (gltf) => {
-            if (disposed) return;
-            const template = gltf.scene;
-            const box = new THREE.Box3().setFromObject(template);
-            const size = new THREE.Vector3();
-            box.getSize(size);
-            const maxDim = Math.max(size.x, size.y, size.z) || 1;
-            const normScale = 1.85 / maxDim;
-            const center = new THREE.Vector3();
-            box.getCenter(center);
-
-            bookSlots.forEach((slot, idx) => {
-              while (slot.children.length > 0) {
-                slot.remove(slot.children[0]);
-              }
-              const clone = template.clone(true);
-              clone.scale.setScalar(normScale);
-              clone.position.set(
-                -center.x * normScale,
-                -center.y * normScale,
-                -center.z * normScale
-              );
-
-              // Subtle warm spine tint variation for non-center books
-              const tint = new THREE.Color(books[idx]?.spineColor || "#B9A68A");
-              clone.traverse((obj) => {
-                if ((obj as import("three").Mesh).isMesh) {
-                  const mesh = obj as import("three").Mesh;
-                  if (mesh.material && !Array.isArray(mesh.material)) {
-                    const mat = mesh.material.clone() as import("three").MeshStandardMaterial;
-                    if (idx !== 0 && mat.color) {
-                      mat.color.lerp(tint, 0.26);
-                    }
-                    mesh.material = mat;
-                  }
-                }
-              });
-
-              slot.add(clone);
-            });
-          },
-          undefined,
-          () => {
-            // Keep procedural fallback silently if GLB fails
-          }
-        );
-
-        let smoothIndex = targetIndexRef.current;
-        const clock = new THREE.Clock();
-
-        const handleResize = () => {
-          if (!renderer || !stage) return;
+        // layout state
+        let W = 0, Hh = 0, dpr = 0, BH = 300, R = 800;
+        const fit = () => {
           const w = stage.clientWidth || 800;
           const h = stage.clientHeight || 440;
-          camera.aspect = w / h;
-          camera.updateProjectionMatrix();
+          const d = Math.min(2, window.devicePixelRatio || 1);
+          if (w === W && h === Hh && d === dpr) return;
+          W = w; Hh = h; dpr = d;
+          renderer.setPixelRatio(d);
           renderer.setSize(w, h, false);
+          const narrow = window.innerWidth < 760;
+          BH = Math.round(clamp(h / 1.18, 190, 430));
+          R = Math.max(380, Math.min(w * (narrow ? 0.75 : 0.5), 1000));
+          const n = 100, ox = w / 2, oy = h * 0.42;
+          cam.projectionMatrix.makePerspective(
+            (-ox * n) / PERSP, ((w - ox) * n) / PERSP,
+            (oy * n) / PERSP, (-(h - oy) * n) / PERSP, n, 4000
+          );
+          cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
         };
-        window.addEventListener("resize", handleResize);
+        fit();
+        window.addEventListener("resize", fit);
 
-        const animate = () => {
+        // pointer: drag to turn, click the centre book to open it, click a side book to bring it forward
+        const ray = new THREE.Raycaster();
+        const ndc = new THREE.Vector2();
+        const pick = (e: PointerEvent) => {
+          const r = canvas.getBoundingClientRect();
+          ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+          ray.setFromCamera(ndc, cam);
+          const hit = ray.intersectObjects(groups, true)[0];
+          if (!hit) return -1;
+          let o: import("three").Object3D | null = hit.object;
+          while (o && !groups.includes(o as import("three").Group)) o = o.parent;
+          return o ? groups.indexOf(o as import("three").Group) : -1;
+        };
+        let drag: { x: number; y: number; c: number; on: boolean; id: number } | null = null;
+        let dragged = false;
+        const unit = () => BH * 0.15 * 1.6;
+        const down = (e: PointerEvent) => {
+          if (e.button) return;
+          drag = { x: e.clientX, y: e.clientY, c: targetFloat.current, on: false, id: e.pointerId };
+          dragged = false;
+        };
+        const move = (e: PointerEvent) => {
+          if (drag && e.pointerId === drag.id) {
+            const dx = e.clientX - drag.x;
+            if (!drag.on && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - drag.y)) {
+              drag.on = true;
+              dragged = true;
+              try { canvas.setPointerCapture(e.pointerId); } catch {}
+            }
+            if (drag.on) targetFloat.current = clamp(drag.c - dx / unit(), 0, N - 1);
+          } else {
+            const i = pick(e);
+            canvas.style.cursor = i >= 0 ? "pointer" : "grab";
+          }
+        };
+        const up = (e: PointerEvent) => {
+          if (!drag) return;
+          const wasDrag = drag.on;
+          drag = null;
+          if (wasDrag) {
+            targetFloat.current = Math.round(targetFloat.current);
+            targetIndexRef.current = targetFloat.current;
+            return;
+          }
+          if (dragged) return;
+          const i = pick(e);
+          if (i < 0) return;
+          if (Math.round(f) === i && Math.abs(f - i) < 0.2) onOpenRef.current(books[i]);
+          else {
+            targetFloat.current = i;
+            targetIndexRef.current = i;
+          }
+        };
+        canvas.addEventListener("pointerdown", down);
+        canvas.addEventListener("pointermove", move);
+        canvas.addEventListener("pointerup", up);
+        canvas.addEventListener("pointercancel", () => { drag = null; });
+
+        // render only while the hero is on screen
+        let visible = true;
+        const io = new IntersectionObserver((es) => {
+          visible = es[es.length - 1].isIntersecting;
+        });
+        io.observe(stage);
+
+        let f = targetFloat.current;
+        let last = performance.now();
+        let shown = -1;
+        const frame = (now: number) => {
           if (disposed) return;
-          rafId = requestAnimationFrame(animate);
+          rafId = requestAnimationFrame(frame);
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          if (!visible) return;
+          fit();
+          const cur = targetFloat.current;
+          f = reduced ? cur : f + (cur - f) * (1 - Math.exp(-dt * 6));
+          if (Math.abs(cur - f) < 0.0005) f = cur;
 
-          const elapsed = clock.getElapsedTime();
-          const target = targetIndexRef.current;
-
-          // Shortest modular interpolation
-          let diff = target - smoothIndex;
-          if (diff > books.length / 2) diff -= books.length;
-          if (diff < -books.length / 2) diff += books.length;
-          smoothIndex += diff * 0.085;
-
-          const total = books.length;
-          bookSlots.forEach((slot, i) => {
-            let offset = i - smoothIndex;
-            while (offset > total / 2) offset -= total;
-            while (offset < -total / 2) offset += total;
-
-            const angle = offset * 0.52;
-            const radius = 3.15;
-            const x = Math.sin(angle) * radius;
-            const z = Math.cos(angle) * radius - radius;
-            const absOff = Math.abs(offset);
-            const y = -absOff * 0.12 + Math.sin(elapsed * 1.4 + i) * 0.045;
-
-            slot.position.set(x, y, z);
-            slot.rotation.y =
-              -angle * 0.82 +
-              (absOff < 0.35 ? Math.sin(elapsed * 0.7) * 0.14 : 0);
-            slot.rotation.x = absOff < 0.35 ? -0.06 : 0.04;
-            const scale = Math.max(0.7, 1.08 - absOff * 0.14);
-            slot.scale.setScalar(scale);
+          const turn = books.map((_, i) => ease(clamp(1 - Math.abs(i - f), 0, 1)));
+          const gap = BH * 0.022;
+          const width = books.map((_, i) => {
+            const t = BH * info[i].s * MT;
+            return t + gap + (BH * info[i].s * MR * 1.12 - t) * turn[i];
           });
-
-          renderer?.render(scene, camera);
+          const centre: number[] = [];
+          let x = 0;
+          for (let i = 0; i < N; i++) { centre.push(x + width[i] / 2); x += width[i]; }
+          const lo = clamp(Math.floor(f), 0, N - 1), hi = Math.min(N - 1, lo + 1);
+          const mid = centre[lo] + (centre[hi] - centre[lo]) * (f - lo);
+          books.forEach((_, i) => {
+            const e = turn[i], u = centre[i] - mid;
+            const th = clamp(u / R, -1.5, 1.5);
+            const px = R * Math.sin(th);
+            const pz = R * (Math.cos(th) - 1) - Math.abs(th) * BH * 0.9 + e * BH * 0.36;
+            const rot = (1 - e) * 90 + ((th * 180) / Math.PI) * (1 - e * 0.85);
+            const py = -e * BH * 0.02;
+            const g = groups[i];
+            g.position.set(px, Hh * 0.42 - (Hh / 2 + py), pz);
+            g.rotation.y = (rot * Math.PI) / 180;
+            g.scale.setScalar((BH * info[i].s) / hgt);
+          });
+          const ni = clamp(Math.round(f), 0, N - 1);
+          if (ni !== shown) { shown = ni; setActiveIndex(ni); }
+          renderer.render(scene, cam);
         };
-        animate();
+        rafId = requestAnimationFrame(frame);
 
-        return () => {
-          window.removeEventListener("resize", handleResize);
+        cleanup = () => {
+          window.removeEventListener("resize", fit);
+          canvas.removeEventListener("pointerdown", down);
+          canvas.removeEventListener("pointermove", move);
+          canvas.removeEventListener("pointerup", up);
+          io.disconnect();
+          pmrem.dispose();
+          renderer.dispose();
         };
-      } catch {
+      } catch (err) {
+        console.warn("3D book arc unavailable", err);
         setWebglReady(false);
       }
     };
 
-    const cleanupPromise = initThree();
-
+    init();
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
-      cleanupPromise?.then((fn) => fn && fn());
-      renderer?.dispose();
+      cleanup?.();
     };
   }, [books]);
 
@@ -345,17 +397,6 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
       <div
         ref={stageRef}
         className="ah-stage"
-        onPointerDown={(e) => {
-          dragRef.current = { active: true, startX: e.clientX };
-        }}
-        onPointerUp={(e) => {
-          if (!dragRef.current.active) return;
-          dragRef.current.active = false;
-          const dx = e.clientX - dragRef.current.startX;
-          if (Math.abs(dx) > 36) {
-            stepBook(dx < 0 ? 1 : -1);
-          }
-        }}
       >
         <canvas ref={canvasRef} className="ah-canvas" />
 
