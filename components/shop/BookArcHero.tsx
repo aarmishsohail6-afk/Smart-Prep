@@ -251,15 +251,16 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
         const hidden: boolean[] = books.map(() => false);
         let W = 0, Hh = 0, dpr = 0, BH = 300, R = 800;
         const fit = () => {
-          const w = stage.clientWidth || 800;
-          const h = stage.clientHeight || 440;
+          // the canvas reaches past the stage (see .ah-canvas) so big books aren't clipped
+          const w = canvas.clientWidth || stage.clientWidth || 800;
+          const h = canvas.clientHeight || stage.clientHeight || 440;
           const d = Math.min(2, window.devicePixelRatio || 1);
           if (w === W && h === Hh && d === dpr) return;
           W = w; Hh = h; dpr = d;
           renderer.setPixelRatio(d);
           renderer.setSize(w, h, false);
           const narrow = window.innerWidth < 760;
-          BH = Math.round(clamp(h / 1.04, 240, 540));
+          BH = Math.round(clamp(h / 1.2, 260, 640));
           R = Math.max(380, Math.min(w * (narrow ? 0.75 : 0.5), 1000));
           const n = 100, ox = w / 2, oy = h * 0.42;
           cam.projectionMatrix.makePerspective(
@@ -331,7 +332,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
             if (centre && badgeRef.current) {
               const v = groups[i].position.clone().project(cam);
               badgeRef.current.style.left = `${((v.x + 1) / 2) * W}px`;
-              badgeRef.current.style.top = `${((1 - v.y) / 2) * Hh}px`;
+              badgeRef.current.style.top = `${canvas.offsetTop + ((1 - v.y) / 2) * Hh}px`;
             }
           }
         };

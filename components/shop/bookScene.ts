@@ -84,7 +84,11 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
     const m = model.clone(true);
     // shelf books pivot on their bottom edge so they always stand on the board
     m.position.set(-ctr.x, mode === "shelf" ? -(ctr.y - hgt / 2) : -ctr.y, -ctr.z);
-    g.add(m);
+    // thicker spine than the raw model so tilted books show a proper spine edge
+    const inner = new THREE.Group();
+    inner.scale.z = mode === "shelf" ? 3 : 1;
+    inner.add(m);
+    g.add(inner);
     m.traverse((obj) => {
       const mesh = obj as import("three").Mesh;
       if (!mesh.isMesh || Array.isArray(mesh.material)) return;
@@ -115,37 +119,52 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
     return g;
   });
 
-  // soft contact shadow under each book (a camera-facing smudge: the horizon sits on the
-  // shelf line, so a flat ground plane would be edge-on)
-  const sc = document.createElement("canvas");
-  sc.width = 256; sc.height = 64;
-  const sctx = sc.getContext("2d")!;
-  sctx.translate(128, 32);
-  sctx.scale(1, 0.25);
-  const sg = sctx.createRadialGradient(0, 0, 0, 0, 0, 128);
-  sg.addColorStop(0, "rgba(52,36,20,0.55)");
-  sg.addColorStop(0.55, "rgba(52,36,20,0.22)");
-  sg.addColorStop(1, "rgba(52,36,20,0)");
-  sctx.fillStyle = sg;
-  sctx.fillRect(-128, -128, 256, 256);
-  const shadowTex = new THREE.CanvasTexture(sc);
-  shadowTex.colorSpace = THREE.SRGBColorSpace;
+  // Shadows: a circular radial blob (soft penumbra + tighter, darker contact core).
+  // scroll mode: a real ground disc seen in perspective. shelf mode: the horizon sits on the
+  // board so a ground disc would be edge-on, so a squashed camera-facing disc stands in.
+  const blob = (stops: [number, number][]) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const x = c.getContext("2d")!;
+    const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    stops.forEach(([o, a]) => g.addColorStop(o, `rgba(46,32,18,${a})`));
+    x.fillStyle = g;
+    x.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const softTex = blob([[0, 0.5], [0.35, 0.3], [0.7, 0.09], [1, 0]]);
+  const coreTex = blob([[0, 0.78], [0.45, 0.4], [0.8, 0.08], [1, 0]]);
   const shadowGeo = new THREE.PlaneGeometry(1, 1);
-  const shadows = groups.map(() => {
+  const mkShadow = (tex: import("three").Texture) => {
     const m = new THREE.Mesh(
       shadowGeo,
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, toneMapped: false })
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })
     );
     m.renderOrder = -1;
+    if (mode === "scroll") m.rotation.x = -Math.PI / 2;
     scene.add(m);
     return m;
-  });
-  const placeShadow = (i: number, BH: number, baseY: number, shelf: boolean) => {
+  };
+  const shadows = groups.map(() => ({ soft: mkShadow(softTex), core: mkShadow(coreTex) }));
+  const placeShadow = (i: number, BH: number, baseY: number) => {
     const g = groups[i];
-    const m = shadows[i];
-    m.visible = g.visible;
-    m.position.set(g.position.x, baseY - BH * 0.012, g.position.z - 6);
-    m.scale.set(BH * (shelf ? 0.82 : 0.95), BH * (shelf ? 0.2 : 0.22), 1);
+    const { soft, core } = shadows[i];
+    soft.visible = core.visible = g.visible;
+    if (mode === "scroll") {
+      const y = baseY - 1;
+      soft.position.set(g.position.x, y, g.position.z);
+      core.position.set(g.position.x, y + 0.5, g.position.z);
+      soft.scale.set(BH * 1.0, BH * 0.8, 1);
+      core.scale.set(BH * 0.52, BH * 0.34, 1);
+    } else {
+      const z = g.position.z - 6;
+      soft.position.set(g.position.x, baseY - BH * 0.01, z);
+      core.position.set(g.position.x, baseY - BH * 0.004, z);
+      soft.scale.set(BH * 0.92, BH * 0.17, 1);
+      core.scale.set(BH * 0.5, BH * 0.07, 1);
+    }
   };
 
   let W = 0, H = 0, dpr = 0, OY = 0;
@@ -241,7 +260,7 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
     fit();
 
     if (mode === "scroll") {
-      const BH = H / 1.12;
+      const BH = H / 1.34; // leaves room under the book for its shadow
       const p = clamp(o.getProgress ? o.getProgress() : 1);
       const e = ease(clamp(p / 0.9));
       const g = groups[0];
@@ -249,11 +268,11 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
       g.rotation.set(0, rad(90 + (-12 - 90) * e), 0);
       g.scale.setScalar(BH / hgt);
       g.visible = !hidden[0];
-      placeShadow(0, BH, -BH / 2, false);
+      placeShadow(0, BH, -BH / 2);
     } else {
       const BH = clamp((H - SHELF_LIP) / 1.5, 130, 230);
-      const rest = BH * 0.64; // resting slot: identical for every book, so spacing is even
-      const open = BH * 0.86; // hovered slot: a front-facing cover plus a small gap
+      const rest = BH * 0.6; // resting slot: identical for every book, so spacing is even
+      const open = BH * 0.9; // hovered slot: a front-facing cover plus a small gap
       let acc = BH * 0.12;
       groups.forEach((g, i) => {
         const goal = target === i ? 1 : 0;
@@ -267,10 +286,10 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
         // y stays 0: the book never leaves the shelf. Pulled-out books come forward in z only,
         // which puts them in front of everything else in the depth buffer.
         g.position.set(cx - W / 2, 0, e * 0.28 * BH);
-        g.rotation.set(0, rad(30 + (10 - 30) * e), 0); // upright and straight, spine edge showing
+        g.rotation.set(0, rad(64 + (14 - 64) * e), i === N - 1 ? rad(-3) * (1 - e) : 0); // turned so the spine shows, last one leans
         g.scale.setScalar((BH * s) / hgt);
         g.visible = !hidden[i];
-        placeShadow(i, BH, 0, true);
+        placeShadow(i, BH, 0);
       });
 
       // tooltip follows the hovered book
@@ -302,9 +321,13 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
       canvas.removeEventListener("pointerleave", leave);
       io.disconnect();
       pmrem.dispose();
-      shadowTex.dispose();
+      softTex.dispose();
+      coreTex.dispose();
       shadowGeo.dispose();
-      shadows.forEach((m) => (m.material as import("three").Material).dispose());
+      shadows.forEach(({ soft, core }) => {
+        (soft.material as import("three").Material).dispose();
+        (core.material as import("three").Material).dispose();
+      });
       renderer.dispose();
     },
   };
