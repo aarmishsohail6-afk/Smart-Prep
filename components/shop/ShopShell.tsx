@@ -26,6 +26,19 @@ export default function ShopShell({ children, portals }: ShopShellProps) {
     if (isBookshopHome) prefetchBookModel().catch(() => {});
   }, [isBookshopHome]);
 
+  // On a fresh visit the page opens with the notice bar already scrolled away, so the header sits
+  // at the very top and the hero (Physics in the middle) is framed right under it.
+  useEffect(() => {
+    if (!isBookshopHome) return;
+    try {
+      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      if (nav && (nav.type === "reload" || nav.type === "back_forward")) return; // keep the browser's own position
+      if (window.location.hash || window.scrollY > 0) return;
+      const ann = document.querySelector<HTMLElement>(".shop-bookshop .ann");
+      if (ann) window.scrollTo({ top: ann.offsetHeight, behavior: "instant" as ScrollBehavior });
+    } catch {}
+  }, [isBookshopHome]);
+
   if (isBookshopHome) {
     return (
       <div className="shop-bookshop min-h-screen">

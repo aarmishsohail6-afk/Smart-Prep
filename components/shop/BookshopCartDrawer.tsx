@@ -98,8 +98,8 @@ export default function BookshopCartDrawer() {
             <div key={gen} className="bd-stack" aria-hidden="true">
               {spines.map(({ it, n }, idx) => {
                 const h = hash(`${it.id}${n}`);
-                const x = ((h % 17) - 8) * 1.2;
-                const r = (((h >> 3) % 9) - 4) * 0.35;
+                const x = ((h % 17) - 8) * 0.7;
+                const r = (((h >> 3) % 9) - 4) * 0.2;
                 return (
                   <div key={`${it.id}#${n}`} className="bd-slot" style={{ zIndex: 20 - idx }}>
                   <div
@@ -109,7 +109,7 @@ export default function BookshopCartDrawer() {
                       ["--r" as string]: `${r}deg`,
                       ["--d" as string]: `${justOpened ? 380 + (spines.length - 1 - idx) * 90 : 0}ms`,
                       ["--sc" as string]: SPINES[hash(it.productId) % SPINES.length],
-                      width: `${82 + (h % 7)}%`,
+                      width: `${68 + (h % 5)}%`,
                     }}
                   >
                     <span className="bd-tape">{subjectOf(it.name)}</span>
