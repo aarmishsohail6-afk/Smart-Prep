@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import FadeIn from "@/components/shop/FadeIn";
 import BookStage from "@/components/shop/BookStage";
 import type { BookOrigin, BookshopItem } from "@/components/shop/OpenBookModal";
 
@@ -44,9 +45,9 @@ export default function BookShelves({ onOpenBook }: { onOpenBook: (b: BookshopIt
     <section className="paper-section" aria-labelledby="shelves-heading" id="shelves">
       <div className="max-w-[1360px] mx-auto">
         <p className="eyebrow">Shelf by shelf</p>
-        <h2 id="shelves-heading" className="serif mt-2 mb-12" style={{ fontSize: "clamp(34px,4.2vw,64px)", lineHeight: 1, letterSpacing: "-0.02em" }}>
+        <FadeIn as="h2" id="shelves-heading" className="serif mt-2 mb-12" style={{ fontSize: "clamp(34px,4.2vw,64px)", lineHeight: 1, letterSpacing: "-0.02em" }}>
           Walk the <em>shelves</em>
-        </h2>
+        </FadeIn>
         {rows.map((r) => (
           <div key={r.id} className="bs-row">
             <div>

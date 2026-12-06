@@ -81,7 +81,7 @@ export default function BookCard({ book, index, picRef, fallback, pbRef, frontRe
         <p className="pc-price">Rs {book.price.toLocaleString()}</p>
         <div className="pc-btns">
           <button type="button" className="pc-btn" onClick={onPreview}>
-            First line
+            View Details
           </button>
           <button type="button" className="pc-btn is-solid" onClick={onAdd} disabled={away}>
             {away ? "Added" : "Add"}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import FooterWord from "@/components/shop/FooterWord";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Search, ShoppingBag, Menu, X, User } from "lucide-react";
 import { useUIStore } from "@/store/ui";
@@ -25,6 +26,12 @@ export function BookshopAnnouncement() {
   );
 }
 
+const NAV = [
+  { label: "Product", href: "/products" },
+  { label: "Featured", href: "/products?isFeatured=true" },
+  { label: "Bundle Deals", href: "/products?isBundleDeal=true" },
+];
+
 export function BookshopHeader() {
   const { data: session } = useSession();
   const { isMobileMenuOpen, openCart, openSearch, toggleMobileMenu } = useUIStore();
@@ -32,6 +39,13 @@ export function BookshopHeader() {
     s.items.reduce((acc, item) => acc + item.quantity, 0)
   );
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname();
+  const [qs, setQs] = useState("");
+  useEffect(() => setQs(window.location.search), [pathname]);
+  const isActive = (href: string) => {
+    const [path, q = ""] = href.split("?");
+    return pathname === path && qs.replace(/^\?/, "") === q;
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -49,16 +63,16 @@ export function BookshopHeader() {
   return (
     <header className="hdr">
       <Link href="/shop" className="brand" aria-label="Smart Prep Station home">
-        <span className="brand-w">Smart Prep Station</span>
-        <span className="brand-t">Study Bookshop</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/images/logo.png" alt="Smart Prep Station" className="brand-logo" />
       </Link>
 
       <nav className="nav-links hidden md:flex" aria-label="Primary">
-        <Link href="/products?isFeatured=true">New in</Link>
-        <Link href="/products?search=past%20papers">Past papers</Link>
-        <Link href="/products?search=notes">Notes</Link>
-        <Link href="/products?isBundleDeal=true">Syllabi &amp; Bundles</Link>
-        <Link href="/products">Catalogue</Link>
+        {NAV.map((n) => (
+          <Link key={n.label} href={n.href} className={isActive(n.href) ? "is-active" : ""}>
+            {n.label}
+          </Link>
+        ))}
       </nav>
 
       <div className="hdr-acts">
@@ -87,8 +101,7 @@ export function BookshopHeader() {
           data-bag-target
           aria-label={`Open bag (${mounted ? totalItems : 0} items)`}
         >
-          <ShoppingBag className="w-3.5 h-3.5" />
-          <span>Bag</span>
+          <ShoppingBag className="w-4 h-4" />
           <span key={pop} className={`bag-n ${pop ? "is-pop" : ""}`}>{mounted ? totalItems : 0}</span>
         </button>
 
@@ -157,7 +170,7 @@ export function BookshopFooter() {
       >
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-[var(--line)]">
           <div className="md:col-span-4 space-y-4">
-            <p className="eyebrow">An independent study bookshop</p>
+            <p className="eyebrow">Quality study resources for every student</p>
             <h2
               className="serif"
               style={{
@@ -176,9 +189,17 @@ export function BookshopFooter() {
                 lineHeight: 1.65,
               }}
             >
-              Annotated past papers, examiner-checked study guides, and
-              thread-sewn revision books built for O/A-Level, Matric, FSc, and
-              competitive entry exams across Pakistan.
+              Your trusted destination for high-quality past papers, comprehensive subject notes, revision booklets, and essential study materials designed for Aga Khan Examination Board.
+            </p>
+            <p
+              style={{
+                color: "var(--dim)",
+                maxWidth: "38ch",
+                fontSize: "14px",
+                lineHeight: 1.65,
+              }}
+            >
+              Prepare smarter, practise better, and take the next step towards achieving the grades you deserve.
             </p>
           </div>
 

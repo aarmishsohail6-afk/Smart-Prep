@@ -454,9 +454,9 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
       {/* Top editorial heading */}
       <div className="ah-top">
         <div>
-          <p className="eyebrow">Independent Study Bookshop · Pakistan</p>
+          <p className="eyebrow">Your Trusted Study Store · Pakistan</p>
           <h1 className="ah-h1">
-            Books made for <em>quiet, focused</em> study.
+            Everything you need for <em>better grades.</em>
           </h1>
         </div>
 

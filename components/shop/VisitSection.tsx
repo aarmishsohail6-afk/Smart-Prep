@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import FadeIn from "@/components/shop/FadeIn";
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -53,9 +54,9 @@ export default function VisitSection() {
       </div>
       <div>
         <p className="eyebrow">Better preparation. Better grades.</p>
-        <h2 className="serif" style={{ fontSize: "clamp(34px,4.2vw,64px)", lineHeight: 1, letterSpacing: "-0.02em", marginTop: 14 }}>
+        <FadeIn as="h2" className="serif" style={{ fontSize: "clamp(34px,4.2vw,64px)", lineHeight: 1, letterSpacing: "-0.02em", marginTop: 14 }}>
           TIME FOR A <em>COMEBACK</em>
-        </h2>
+        </FadeIn>
         <p style={{ maxWidth: 460, color: "var(--dim)", margin: "20px 0 28px" }}>
           Struggling to get the grades you want? We&apos;ve got you covered. Find quality past papers, notes, and study resources designed to help you understand better, practise smarter, and improve your results.
         </p>

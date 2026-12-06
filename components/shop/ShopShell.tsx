@@ -9,6 +9,7 @@ import {
   BookshopHeader,
   BookshopFooter,
 } from "@/components/shop/BookshopChrome";
+import BookshopCartDrawer from "@/components/shop/BookshopCartDrawer";
 import "@/app/(shop)/shop/bookshop.css";
 
 interface ShopShellProps {
@@ -27,6 +28,7 @@ export default function ShopShell({ children, portals }: ShopShellProps) {
         <BookshopHeader />
         <main>{children}</main>
         <BookshopFooter />
+        <BookshopCartDrawer />
         {portals}
       </div>
     );

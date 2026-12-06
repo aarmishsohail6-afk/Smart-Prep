@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import BookCardGrid from "@/components/shop/BookCardGrid";
+import { coverFor } from "@/components/shop/shelfCovers";
 import BookArcHero from "@/components/shop/BookArcHero";
 import OpenBookModal, { type BookOrigin, type BookshopItem } from "@/components/shop/OpenBookModal";
 import BookShelves from "@/components/shop/BookShelves";
@@ -284,10 +285,9 @@ export default function BookshopHome() {
   const heroBooks = HERO_BOOKS;
 
   const shelfProducts = useMemo(() => {
-    if (products.length > 0) {
-      return products.slice(0, 8).map(mapProductToBook);
-    }
-    return CURATED_FALLBACK_BOOKS.slice(0, 8);
+    const list = products.length > 0 ? products.slice(0, 8).map(mapProductToBook) : CURATED_FALLBACK_BOOKS.slice(0, 8);
+    // a book with no cover of its own borrows a shelf cover, so the reader never opens a blank book
+    return list.map((b) => (b.image ? b : { ...b, image: coverFor(b.id) }));
   }, [products]);
 
   const handleNewsletter = async (e: React.FormEvent) => {
@@ -376,7 +376,7 @@ export default function BookshopHome() {
             boxShadow: "0 20px 44px -26px rgba(var(--shadow-warm), 0.25)",
           }}
         >
-          <p className="eyebrow">Our newsletter</p>
+          <p className="eyebrow">Stay in the Loop</p>
           <h2
             className="serif mt-2"
             style={{
@@ -384,8 +384,12 @@ export default function BookshopHome() {
               lineHeight: 1.1,
             }}
           >
-            New Study Materials Updates at your email
+            Fresh Study Resources, Straight to Your Inbox
           </h2>
+          <p className="mt-3 text-sm mx-auto" style={{ color: "var(--dim)", maxWidth: "44ch" }}>
+            Get updates on new past papers, notes, booklets, and exclusive offers delivered directly to your email.
+          </p>
+
           <form
             onSubmit={handleNewsletter}
             className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 max-w-md mx-auto"

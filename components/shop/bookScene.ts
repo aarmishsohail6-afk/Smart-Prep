@@ -265,19 +265,24 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
   const io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; });
   io.observe(stage);
 
-  // Shelf entrance: once the shelf is scrolled into view, every book slides in from the right
-  // edge, all together (no stagger).
-  let slideAt = -1; // timestamp the slide started, -1 = not scrolled to yet
+  // Shelf entrance: once the shelf is scrolled into view, all its books fade in together.
   const startIo = new IntersectionObserver(
     (es) => {
-      if (es.some((e) => e.isIntersecting) && slideAt < 0) {
-        slideAt = performance.now();
+      if (es.some((e) => e.isIntersecting)) {
+        canvas.style.opacity = "1";
         startIo.disconnect();
       }
     },
     { threshold: 0.25 }
   );
-  if (mode === "shelf") startIo.observe(stage);
+  if (mode === "shelf") {
+    if (reduced) canvas.style.opacity = "1";
+    else {
+      canvas.style.opacity = "0";
+      canvas.style.transition = "opacity 1.2s cubic-bezier(.22,1,.36,1)";
+      startIo.observe(stage);
+    }
+  }
 
   let rafId = 0;
   let last = performance.now();
@@ -323,8 +328,6 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
         const w = lerp(footAt(i, REST), footAt(i, OUT), ease(hov[i])) + gap; // neighbours make room
         widths.push(w);
       });
-      const slideP = reduced ? 1 : slideAt < 0 ? 0 : clamp((now - slideAt) / 1400);
-      const slideX = (1 - (1 - Math.pow(1 - slideP, 4))) * (W + BH); // ease-out quart, right -> left
       let acc = BH * 0.32; // leave room on the left so a pulled-out first book is never cut by the canvas edge
       groups.forEach((g, i) => {
         const e = ease(hov[i]);
@@ -333,7 +336,7 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
         acc += widths[i];
         const leaning = false; // every book stands the same (no tilted last book)
         // pull-out: up 12% of its height, forward 32%, turned to 14deg (see header)
-        g.position.set(cx - W / 2 + slideX + (leaning ? -0.04 * bhs * MR * (1 - e) : 0), floorY + e * 0.12 * bhs, e * 0.32 * bhs);
+        g.position.set(cx - W / 2 + (leaning ? -0.04 * bhs * MR * (1 - e) : 0), floorY + e * 0.12 * bhs, e * 0.32 * bhs);
         g.rotation.set(0, rad(lerp(REST, OUT, e)), leaning ? rad(-5) * (1 - e) : 0);
         g.scale.setScalar(bhs / hgt);
         g.visible = !hidden[i];

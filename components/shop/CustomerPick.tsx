@@ -106,7 +106,7 @@ export default function CustomerPick({ onOpenBook }: { onOpenBook: (b: BookshopI
               className={`btn-paper bs-cta${cta ? " on" : ""}`}
               onClick={() => onOpenBook(PICK, ctrl.current?.originFor(0))}
             >
-              First page
+              View Details
             </button>
             <Link href="/products" className={`uline bs-cta${cta ? " on" : ""}`} style={{ transitionDelay: cta ? "0.14s" : "0s" }}>
               Order a copy

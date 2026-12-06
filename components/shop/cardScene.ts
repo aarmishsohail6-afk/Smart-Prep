@@ -32,6 +32,9 @@ interface Opts {
   items: CardBook[];
 }
 
+/** Cards face the camera when hovered, so they need far less light than the angled shelf books. */
+export const LIGHT = { key: 1.05, env: 0.35, fill: 0.2 };
+
 export async function mountCardBooks(o: Opts): Promise<CardController> {
   const THREE = await import("three");
   const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
@@ -58,11 +61,11 @@ export async function mountCardBooks(o: Opts): Promise<CardController> {
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.6;
-  const key = new THREE.DirectionalLight(0xfff3e2, 1.9);
+  scene.environmentIntensity = LIGHT.env;
+  const key = new THREE.DirectionalLight(0xfff3e2, LIGHT.key);
   key.position.set(-600, 700, 900);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.5);
+  const fill = new THREE.DirectionalLight(0xdfe8ff, LIGHT.fill);
   fill.position.set(700, 100, 500);
   scene.add(fill);
   const cam = new THREE.PerspectiveCamera();

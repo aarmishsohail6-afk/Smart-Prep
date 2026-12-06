@@ -4,6 +4,7 @@ import { useUIStore } from "@/store/ui";
 import { useCartStore } from "@/store/cart";
 import { useWishlistStore } from "@/store/wishlist";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   X,
   ShoppingCart,
@@ -25,8 +26,10 @@ export default function CartDrawer() {
   const { items, removeItem, updateQuantity, total, totalPriceItems, setBuyNowItem } = useCartStore();
   const { addItem: addToWishlist } = useWishlistStore();
   const { deliveryFee, areaName } = useCheckoutStore();
+  const pathname = usePathname();
 
-  if (!isCartOpen) return null;
+  // the paper-style bag drawer handles /shop
+  if (!isCartOpen || pathname === "/shop") return null;
 
   const subtotal = total();
   const isShippingCalculated = !!areaName;
