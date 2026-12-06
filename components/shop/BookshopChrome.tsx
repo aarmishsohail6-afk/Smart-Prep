@@ -108,7 +108,7 @@ export function BookshopHeader() {
         <button
           type="button"
           onClick={toggleMobileMenu}
-          className="icon-btn-paper md:hidden"
+          className="icon-btn-paper hdr-menu"
           aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
         >
           {isMobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -117,39 +117,6 @@ export function BookshopHeader() {
     </header>
   );
 }
-
-const FOOTER_SECTIONS = [
-  {
-    title: "Shop",
-    links: [
-      { label: "All Products", href: "/products" },
-      { label: "Featured", href: "/products?isFeatured=true" },
-      { label: "Bundle Deals", href: "/products?isBundleDeal=true" },
-    ],
-  },
-  {
-    title: "Company",
-    links: [
-      { label: "About Us", href: "/about" },
-      { label: "Contact", href: "/contact" },
-    ],
-  },
-  {
-    title: "Earn with Us",
-    links: [{ label: "Affiliate Program", href: "/affiliate" }],
-  },
-  {
-    title: "Support",
-    links: [
-      { label: "FAQ", href: "/faq" },
-      { label: "Track Order", href: "/track-order" },
-      { label: "Returns Policy", href: "/refund-policy" },
-      { label: "Privacy Policy", href: "/privacy" },
-      { label: "Shipping Policy", href: "/shipping-policy" },
-      { label: "Terms", href: "/terms" },
-    ],
-  },
-];
 
 export function BookshopFooter() {
   return (
@@ -163,72 +130,27 @@ export function BookshopFooter() {
       <div className="oak-ledge" aria-hidden="true" />
       <div
         style={{
-          padding: "clamp(48px, 6vw, 80px) var(--pad) clamp(32px, 4vw, 48px)",
+          padding: "clamp(48px, 6vw, 80px) var(--pad) clamp(24px, 3vw, 36px)",
           maxWidth: "1360px",
           margin: "0 auto",
         }}
       >
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-[var(--line)]">
-          <div className="md:col-span-4 space-y-4">
-            <p className="eyebrow">Quality study resources for every student</p>
-            <h2
-              className="serif"
-              style={{
-                fontSize: "clamp(28px, 3.2vw, 40px)",
-                lineHeight: 1.08,
-                letterSpacing: "-0.02em",
-              }}
-            >
-              Smart Prep <em>Station</em>
-            </h2>
-            <p
-              style={{
-                color: "var(--dim)",
-                maxWidth: "38ch",
-                fontSize: "14px",
-                lineHeight: 1.65,
-              }}
-            >
-              Your trusted destination for high-quality past papers, comprehensive subject notes, revision booklets, and essential study materials designed for Aga Khan Examination Board.
-            </p>
-            <p
-              style={{
-                color: "var(--dim)",
-                maxWidth: "38ch",
-                fontSize: "14px",
-                lineHeight: 1.65,
-              }}
-            >
-              Prepare smarter, practise better, and take the next step towards achieving the grades you deserve.
-            </p>
-          </div>
-
-          {FOOTER_SECTIONS.map((sec) => (
-            <div key={sec.title} className="md:col-span-2 space-y-3">
-              <p className="cap" style={{ color: "var(--dim)" }}>
-                {sec.title}
-              </p>
-              <ul className="space-y-2.5 text-sm">
-                {sec.links.map((l) => (
-                  <li key={l.href}>
-                    <Link href={l.href} className="hover:text-[var(--accent)] transition-colors">
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 items-end">
+          <h2
+            className="serif md:col-span-6"
+            style={{ fontSize: "clamp(28px, 3.2vw, 44px)", lineHeight: 1.08, letterSpacing: "-0.02em" }}
+          >
+            Quality study resources <em>for every student</em>
+          </h2>
+          <p
+            className="md:col-span-5 md:col-start-8"
+            style={{ color: "var(--dim)", fontSize: "14px", lineHeight: 1.65, maxWidth: "46ch" }}
+          >
+            Your trusted destination for high-quality past papers, comprehensive subject notes, revision booklets, and essential study materials designed for Aga Khan Examination Board.
+          </p>
         </div>
 
         <FooterWord />
-
-        <div
-          className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs"
-          style={{ color: "var(--dim)" }}
-        >
-          <span>© {new Date().getFullYear()} Smart Prep Station. All rights reserved.</span>
-        </div>
       </div>
     </footer>
   );

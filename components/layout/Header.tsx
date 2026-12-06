@@ -14,7 +14,6 @@ import {
   Menu,
   X,
   User,
-  ChevronDown,
   Package,
   LogOut,
   Settings,
@@ -160,6 +159,7 @@ export default function Header() {
             {/* Cart */}
             <button
               onClick={openCart}
+              data-bag-target
               className={`relative w-10 h-10 md:w-9 md:h-9 flex items-center justify-center text-[#C9C6D6] hover:text-[#C9C6D6] transition-colors ${cartBounce ? "scale-125" : ""}`}>
               <ShoppingCart className="w-6 h-6 md:w-5 md:h-5" />
               {mounted && totalItems > 0 && (
@@ -179,7 +179,6 @@ export default function Header() {
                   <div className="w-8 h-8 bg-[#C8FF1F]/10 rounded-full flex items-center justify-center">
                     <User className="w-4 h-4 text-[#C8FF1F]" />
                   </div>
-                  <ChevronDown className={`w-3 h-3 hidden md:block transition-transform duration-300 ${userMenuOpen ? "rotate-180" : ""}`} />
                 </button>
 
                 {userMenuOpen && (

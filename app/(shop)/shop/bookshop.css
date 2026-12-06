@@ -868,12 +868,12 @@ html:has(.shop-bookshop) { scrollbar-color: #c9b598 #f3ede3; scrollbar-width: au
 .shop-bookshop .bd.is-open { pointer-events: auto; visibility: visible; transition: none; }
 .shop-bookshop .bd-veil { position: absolute; inset: 0; background: rgba(42, 37, 33, 0.38); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); opacity: 0; transition: opacity 0.5s var(--ease); }
 .shop-bookshop .bd.is-open .bd-veil { opacity: 1; }
-.shop-bookshop .bd-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); background: var(--paper-bg); box-shadow: -30px 0 70px -30px rgba(var(--shadow-warm), 0.5); transform: translateX(100%); transition: transform 0.6s var(--ease-io); display: flex; flex-direction: column; overflow: hidden; }
+.shop-bookshop .bd-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); background: var(--paper-bg); box-shadow: -30px 0 70px -30px rgba(var(--shadow-warm), 0.5); transform: translateX(100%); transition: transform 0.6s var(--ease-io); display: flex; flex-direction: column; overflow: hidden; }
 .shop-bookshop .bd.is-open .bd-panel { transform: none; }
-.shop-bookshop .bd-head { display: flex; align-items: center; justify-content: space-between; padding: 24px 24px 8px; }
+.shop-bookshop .bd-head { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 0; }
 .shop-bookshop .bd-head h2 { font-size: 32px; font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
 .shop-bookshop .bd-head small { font-family: var(--font-sans); font-size: 14px; color: var(--dim); letter-spacing: 0; }
-.shop-bookshop .bd-close { height: 40px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--i15); background: transparent; color: var(--ink); font-size: 11px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; transition: background-color 0.3s, color 0.3s; }
+.shop-bookshop .bd-close { height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--i15); background: transparent; color: var(--ink); font-size: 11px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; transition: background-color 0.3s, color 0.3s; }
 .shop-bookshop .bd-close:hover { background: var(--ink); color: var(--page); }
 .shop-bookshop .bd-stack { position: relative; height: 150px; margin: 6px 40px 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; flex: none; }
 .shop-bookshop .bd-stack::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: 0; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(var(--shadow-warm), 0.35), transparent); z-index: 0; }
@@ -915,3 +915,11 @@ html:has(.shop-bookshop) { scrollbar-color: #c9b598 #f3ede3; scrollbar-width: au
 .shop-bookshop .bd-empty { padding: 48px 24px; text-align: center; display: grid; gap: 14px; }
 .shop-bookshop .bd-empty p { font-size: 24px; }
 @media (prefers-reduced-motion: reduce) { .shop-bookshop .bd-panel, .shop-bookshop .bd-veil { transition: none; } .shop-bookshop .bd-spine { animation: none; } }
+
+/* Reference match: menu icon only on mobile; grey-tape spines with white text */
+.shop-bookshop .hdr-menu { display: none; }
+@media (max-width: 767px) { .shop-bookshop .hdr-menu { display: grid; } }
+.shop-bookshop .bd-spine { background: #8d867e; height: 30px; justify-content: space-between; align-items: center; box-shadow: inset 0 2px 2px #ffffff29, inset 0 -2px 3px #00000038, 0 2px #efe6d4, 0 3px #ddd0b8; }
+.shop-bookshop .bd-spine::after { display: none; }
+.shop-bookshop .bd-st { order: 0; color: #fff; padding: 0 14px; font-size: 13.5px; }
+.shop-bookshop .bd-tape { order: 1; background: none; box-shadow: none; max-width: 40%; min-width: 0; color: rgba(255, 255, 255, 0.88); font-size: 9.5px; letter-spacing: 0.2em; }
