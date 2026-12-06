@@ -1,10 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import Link from "next/link";
-import { ChevronLeft, ChevronRight, BookOpen, ShoppingBag } from "lucide-react";
-import { useCartStore } from "@/store/cart";
-import { useUIStore } from "@/store/ui";
 import type { BookOrigin, BookshopItem } from "@/components/shop/OpenBookModal";
 
 interface BookArcHeroProps {
@@ -30,9 +26,6 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
   const badgeRef = useRef<HTMLSpanElement>(null);
   const onOpenRef = useRef(onOpenBook);
   onOpenRef.current = onOpenBook;
-  
-  const addItem = useCartStore((s) => s.addItem);
-  const openCart = useUIStore((s) => s.openCart);
 
   const count = books.length;
   const activeBook = books[activeIndex] || books[0];
@@ -446,21 +439,6 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
     };
   }, [books]);
 
-  const handleAddActive = () => {
-    if (!activeBook) return;
-    addItem({
-      id: activeBook.id,
-      productId: activeBook.id,
-      name: activeBook.title,
-      unitPrice: activeBook.price,
-      quantity: 1,
-      image: activeBook.image || "/images/placeholder.png",
-      variant: "Paperback (90 gsm)",
-      stock: activeBook.stock ?? 25,
-    });
-    openCart();
-  };
-
   return (
     <section
       ref={sectionRef}
@@ -521,68 +499,32 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
             <span className="text-xs opacity-75">Smart Prep Station</span>
           </div>
         )}
-
-        <button
-          type="button"
-          onClick={() => stepBook(-1)}
-          className="ah-arrow ah-prev"
-          aria-label="Previous book on shelf"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => stepBook(1)}
-          className="ah-arrow ah-next"
-          aria-label="Next book on shelf"
-        >
-          <ChevronRight className="w-5 h-5" />
-        </button>
       </div>
 
-      {/* Bottom active book readout + timeline */}
+      {/* Bottom: arrows, active book caption, numbered timeline */}
       {activeBook && (
-        <div className="ah-bot">
-          <div>
-            <p className="eyebrow">{activeBook.board}</p>
-            <h2 className="ah-title">{activeBook.title}</h2>
-            <div className="ah-meta">
-              <span>{activeBook.subtitle}</span>
-              <span aria-hidden="true">·</span>
-              <span className="ah-price">
-                Rs {activeBook.price.toLocaleString()}
-              </span>
+        <div className="ah-foot">
+          <div className="ah-capline">
+            <button type="button" onClick={() => stepBook(-1)} className="ah-ar" aria-label="Previous book on shelf" disabled={activeIndex === 0}>
+              <svg width="30" height="12" viewBox="0 0 30 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M29 6H1M6 1L1 6l5 5" /></svg>
+            </button>
+            <div key={activeBook.id} className="ah-capin" aria-live="polite">
+              <h2 className="ah-cap-t">{activeBook.title}</h2>
+              <p className="ah-cap-a">{activeBook.subtitle}</p>
+              <span className="ah-cap-rule" aria-hidden="true" />
+              <p className="ah-cap-p">
+                {activeBook.board} — Rs {activeBook.price.toLocaleString()}
+              </p>
             </div>
+            <button type="button" onClick={() => stepBook(1)} className="ah-ar" aria-label="Next book on shelf" disabled={activeIndex === count - 1}>
+              <svg width="30" height="12" viewBox="0 0 30 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1 6h28M24 1l5 5-5 5" /></svg>
+            </button>
           </div>
 
-          <div className="ah-acts">
-            <button
-              type="button"
-              onClick={handleAddActive}
-              className="btn-paper"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              Add to bag
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenBook(activeBook, ctrlRef.current?.originFor(activeIndex))}
-              className="btn-paper-ghost"
-            >
-              <BookOpen className="w-4 h-4" />
-              Open book
-            </button>
-
-            <Link href="/products" className="uline ml-1">
-              Full shelf →
-            </Link>
-          </div>
-
-          <div className="ah-tl">
-            <div className="ah-ticks" role="tablist" aria-label="Shelf books">
-              {books.map((b, idx) => (
+          <div className="ah-tl2" role="tablist" aria-label="Shelf books" style={{ gridTemplateColumns: `repeat(${count}, 1fr)` }}>
+            {books.map((b, idx) => {
+              const major = count <= 6 || idx % 2 === 0;
+              return (
                 <button
                   key={b.id}
                   type="button"
@@ -590,15 +532,12 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
                   aria-selected={idx === activeIndex}
                   aria-label={`Select ${b.title}`}
                   onClick={() => selectBook(idx)}
-                  className="ah-tick"
-                />
-              ))}
-            </div>
-
-            <span className="cap mono" style={{ color: "var(--dim)" }}>
-              {String(activeIndex + 1).padStart(2, "0")} /{" "}
-              {String(count).padStart(2, "0")}
-            </span>
+                  className={`ah-tk${major ? " is-major" : ""}`}
+                >
+                  {major && <span className="ah-tk-n">{String(idx + 1).padStart(2, "0")}</span>}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

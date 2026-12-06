@@ -105,6 +105,39 @@ export function BookshopHeader() {
   );
 }
 
+const FOOTER_SECTIONS = [
+  {
+    title: "Shop",
+    links: [
+      { label: "All Products", href: "/products" },
+      { label: "Featured", href: "/products?isFeatured=true" },
+      { label: "Bundle Deals", href: "/products?isBundleDeal=true" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "About Us", href: "/about" },
+      { label: "Contact", href: "/contact" },
+    ],
+  },
+  {
+    title: "Earn with Us",
+    links: [{ label: "Affiliate Program", href: "/affiliate" }],
+  },
+  {
+    title: "Support",
+    links: [
+      { label: "FAQ", href: "/faq" },
+      { label: "Track Order", href: "/track-order" },
+      { label: "Returns Policy", href: "/refund-policy" },
+      { label: "Privacy Policy", href: "/privacy" },
+      { label: "Shipping Policy", href: "/shipping-policy" },
+      { label: "Terms", href: "/terms" },
+    ],
+  },
+];
+
 export function BookshopFooter() {
   return (
     <footer
@@ -123,7 +156,7 @@ export function BookshopFooter() {
         }}
       >
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-[var(--line)]">
-          <div className="md:col-span-5 space-y-4">
+          <div className="md:col-span-4 space-y-4">
             <p className="eyebrow">An independent study bookshop</p>
             <h2
               className="serif"
@@ -149,79 +182,22 @@ export function BookshopFooter() {
             </p>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
-            <p className="cap" style={{ color: "var(--dim)" }}>
-              Shelves
-            </p>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link href="/products?isFeatured=true" className="hover:text-[var(--accent)] transition-colors">
-                  New editions
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?isBundleDeal=true" className="hover:text-[var(--accent)] transition-colors">
-                  Syllabus bundles
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?isBestSeller=true" className="hover:text-[var(--accent)] transition-colors">
-                  Most read
-                </Link>
-              </li>
-              <li>
-                <Link href="/products" className="hover:text-[var(--accent)] transition-colors">
-                  Full catalogue
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="md:col-span-2 space-y-3">
-            <p className="cap" style={{ color: "var(--dim)" }}>
-              Readers
-            </p>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link href="/track-order" className="hover:text-[var(--accent)] transition-colors">
-                  Track parcel
-                </Link>
-              </li>
-              <li>
-                <Link href="/wishlist" className="hover:text-[var(--accent)] transition-colors">
-                  Reading list
-                </Link>
-              </li>
-              <li>
-                <Link href="/account" className="hover:text-[var(--accent)] transition-colors">
-                  My account
-                </Link>
-              </li>
-              <li>
-                <Link href="/affiliate" className="hover:text-[var(--accent)] transition-colors">
-                  Campus ambassadors
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="md:col-span-3 space-y-3">
-            <p className="cap" style={{ color: "var(--dim)" }}>
-              Dispatch &amp; Help
-            </p>
-            <p className="text-sm" style={{ color: "var(--dim)" }}>
-              Dispatched daily from Lahore &amp; Karachi. Cash on delivery and
-              card payments accepted nationwide.
-            </p>
-            <div className="pt-1 flex gap-5">
-              <Link href="/about" className="uline">
-                Our story
-              </Link>
-              <Link href="/contact" className="uline">
-                Contact Desk
-              </Link>
+          {FOOTER_SECTIONS.map((sec) => (
+            <div key={sec.title} className="md:col-span-2 space-y-3">
+              <p className="cap" style={{ color: "var(--dim)" }}>
+                {sec.title}
+              </p>
+              <ul className="space-y-2.5 text-sm">
+                {sec.links.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} className="hover:text-[var(--accent)] transition-colors">
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
+          ))}
         </div>
 
         <FooterWord />
@@ -231,17 +207,6 @@ export function BookshopFooter() {
           style={{ color: "var(--dim)" }}
         >
           <span>© {new Date().getFullYear()} Smart Prep Station. All rights reserved.</span>
-          <div className="flex gap-5">
-            <Link href="/privacy" className="hover:text-[var(--ink)] transition-colors">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-[var(--ink)] transition-colors">
-              Terms
-            </Link>
-            <Link href="/shipping-policy" className="hover:text-[var(--ink)] transition-colors">
-              Shipping
-            </Link>
-          </div>
         </div>
       </div>
     </footer>

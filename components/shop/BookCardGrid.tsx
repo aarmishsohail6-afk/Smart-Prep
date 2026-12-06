@@ -9,6 +9,8 @@ import type { BookOrigin, BookshopItem } from "@/components/shop/OpenBookModal";
 
 /** After landing in the bag, the book re-appears in its tile after this long. */
 const RETURN_MS = 2600;
+/** Same cover art as the shelf books; used when a product has no cover of its own. */
+const SHELF_COVERS = ["/images/covers/physics.jpg", "/images/covers/english.jpg", "/images/covers/urdu.jpg"];
 
 export default function BookCardGrid({
   books,
@@ -40,7 +42,7 @@ export default function BookCardGrid({
       canvas,
       host,
       items: books.map((b, i) => ({
-        cover: b.image,
+        cover: b.image || SHELF_COVERS[i % SHELF_COVERS.length],
         title: b.title,
         color: b.spineColor,
         pages: b.pages,

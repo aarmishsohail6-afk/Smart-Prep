@@ -74,7 +74,6 @@ export default function BookCard({ book, index, picRef, fallback, pbRef, frontRe
       </div>
 
       <div className="pc-meta">
-        <p className="eyebrow truncate">{book.board}</p>
         <h3 className="serif pc-title">
           {book.slug ? <Link href={`/products/${book.slug}`}>{book.title}</Link> : book.title}
         </h3>

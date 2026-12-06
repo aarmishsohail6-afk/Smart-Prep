@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -51,17 +52,16 @@ export default function VisitSection() {
         />
       </div>
       <div>
-        <p className="eyebrow">Visit the shop</p>
+        <p className="eyebrow">Better preparation. Better grades.</p>
         <h2 className="serif" style={{ fontSize: "clamp(34px,4.2vw,64px)", lineHeight: 1, letterSpacing: "-0.02em", marginTop: 14 }}>
-          Come in, <em>stay a while.</em>
+          TIME FOR A <em>COMEBACK</em>
         </h2>
-        <p style={{ maxWidth: 420, color: "var(--dim)", margin: "20px 0 28px" }}>
-          Browse the books in person, ask which shelf suits your grade, and take home what you need for the next paper.
+        <p style={{ maxWidth: 460, color: "var(--dim)", margin: "20px 0 28px" }}>
+          Struggling to get the grades you want? We&apos;ve got you covered. Find quality past papers, notes, and study resources designed to help you understand better, practise smarter, and improve your results.
         </p>
-        <div style={{ display: "flex", gap: 40 }}>
-          <div><span className="eyebrow" style={{ color: "var(--dim)", display: "block", marginBottom: 6 }}>Address</span>Your address here<br />Karachi</div>
-          <div><span className="eyebrow" style={{ color: "var(--dim)", display: "block", marginBottom: 6 }}>Hours</span>Your hours here</div>
-        </div>
+        <Link href="/products" className="btn-paper">
+          Start Improving
+        </Link>
       </div>
     </section>
   );

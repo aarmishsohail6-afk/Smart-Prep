@@ -348,7 +348,7 @@ export default function BookshopHome() {
                   letterSpacing: "-0.02em",
                 }}
               >
-                Selected from the <em>front table</em>
+                Our <em>Products</em>
               </h2>
             </div>
             <Link href="/products?isFeatured=true" className="uline self-start sm:self-auto">
@@ -376,7 +376,7 @@ export default function BookshopHome() {
             boxShadow: "0 20px 44px -26px rgba(var(--shadow-warm), 0.25)",
           }}
         >
-          <p className="eyebrow">The Bookshop Letter</p>
+          <p className="eyebrow">Our newsletter</p>
           <h2
             className="serif mt-2"
             style={{
@@ -384,16 +384,8 @@ export default function BookshopHome() {
               lineHeight: 1.1,
             }}
           >
-            New syllabus printings &amp; past-paper releases.
+            New Study Materials Updates at your email
           </h2>
-          <p
-            className="mt-3 text-sm mx-auto"
-            style={{ color: "var(--dim)", maxWidth: "44ch" }}
-          >
-            One quiet letter each month when new annotated editions leave the
-            press. No noise.
-          </p>
-
           <form
             onSubmit={handleNewsletter}
             className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 max-w-md mx-auto"
@@ -403,7 +395,7 @@ export default function BookshopHome() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="reader@domain.com"
+              placeholder="student_name@gmail.com"
               aria-label="Email address"
               className="flex-1 h-[46px] px-4 rounded-full text-sm outline-none transition-colors"
               style={{

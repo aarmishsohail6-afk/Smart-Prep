@@ -4,8 +4,8 @@ import type { BookOrigin } from "@/components/shop/bookScene";
 
 export interface CardBook {
   cover?: string;
-  title: string;
-  color: string;
+  title?: string;
+  color?: string;
   pages?: number;
   /** the tile the book stands in */
   el: () => HTMLElement | null;
@@ -41,7 +41,12 @@ export async function mountCardBooks(o: Opts): Promise<CardController> {
   const N = items.length;
   const PERSP = 1300;
   const REST = 28; // resting yaw (deg): spine visible on the left
-  const THICK = 0.07; // thickness as a fraction of height
+  const THIN = 0.375; // same slim spine as the shelf books
+  const variance = (k: string) => {
+    let h = 37;
+    for (const ch of k) h = (31 * h + ch.charCodeAt(0)) % 997;
+    return (0.105 + (h % 11) / 220) * THIN; // identical formula to the shelves
+  };
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
   const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -73,48 +78,14 @@ export async function mountCardBooks(o: Opts): Promise<CardController> {
   const MR = msize.x / hgt || 0.708;
   const modelT = msize.z || hgt * 0.05;
 
-  // cover for books without artwork: spine colour + title, drawn to a canvas
-  const textCover = (it: CardBook) => {
-    const w = 512, h = Math.round(512 / MR);
-    const c = document.createElement("canvas");
-    c.width = w; c.height = h;
-    const x = c.getContext("2d")!;
-    x.fillStyle = it.color;
-    x.fillRect(0, 0, w, h);
-    const g = x.createLinearGradient(0, 0, w, 0);
-    g.addColorStop(0, "rgba(255,255,255,.16)");
-    g.addColorStop(0.3, "rgba(255,255,255,0)");
-    g.addColorStop(1, "rgba(0,0,0,.12)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, w, h);
-    x.fillStyle = "rgba(246,239,226,.85)";
-    x.font = "500 22px Inter, system-ui, sans-serif";
-    x.fillText(`${it.pages ?? ""}P`, 44, 64);
-    x.font = "400 46px Newsreader, Georgia, serif";
-    const words = it.title.split(" ");
-    const lines: string[] = [];
-    let cur = "";
-    words.forEach((wd) => {
-      if (x.measureText(`${cur} ${wd}`.trim()).width > w - 88 && cur) { lines.push(cur); cur = wd; } else cur = `${cur} ${wd}`.trim();
-    });
-    lines.push(cur);
-    const shown = lines.slice(0, 4);
-    shown.forEach((l, k) => x.fillText(l, 44, h - 60 - (shown.length - 1 - k) * 54));
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.flipY = false;
-    t.anisotropy = 8;
-    return t;
-  };
-
   const texLoader = new THREE.TextureLoader();
   const texCache = new Map<string, import("three").Texture>();
-  const groups = items.map((it) => {
+  const groups = items.map((it, gi) => {
     const g = new THREE.Group();
     const m = model.clone(true);
     m.position.set(-ctr.x, -ctr.y, -ctr.z);
     const inner = new THREE.Group();
-    inner.scale.z = (THICK * hgt) / modelT;
+    inner.scale.z = (variance(`${it.cover || ""}${gi}`) * hgt) / modelT;
     inner.add(m);
     g.add(inner);
     m.traverse((obj) => {
@@ -124,7 +95,7 @@ export async function mountCardBooks(o: Opts): Promise<CardController> {
       const cm = (mesh.material as import("three").MeshPhysicalMaterial).clone();
       mesh.material = cm;
       const apply = (t: import("three").Texture) => { cm.map = t; cm.needsUpdate = true; };
-      if (!it.cover) { apply(textCover(it)); return; }
+      if (!it.cover) return;
       const hit = texCache.get(it.cover);
       if (hit) apply(hit);
       else
