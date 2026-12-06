@@ -27,6 +27,7 @@ export default function BookshopCartDrawer() {
   const hydrated = useHydrated();
   const openedAt = useRef(0);
   const [gen, setGen] = useState(0);
+  const order = useRef<string[]>([]);
 
   useEffect(() => {
     if (isOpen) {
@@ -54,10 +55,19 @@ export default function BookshopCartDrawer() {
   const toFree = FREE_SHIPPING_THRESHOLD - subtotal;
   const progress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
 
-  // one spine per copy; the newest book sits on top of the stack
-  const spines = list
-    .flatMap((it) => Array.from({ length: Math.min(it.quantity, MAX_SPINES) }, (_, n) => ({ it, n })))
-    .reverse()
+  // one spine per copy, remembered in the order it was added: the newest book always goes on top
+  const copies = list.flatMap((it) =>
+    Array.from({ length: Math.min(it.quantity, MAX_SPINES) }, (_, n) => ({ it, n, k: `${it.id}#${n}` }))
+  );
+  const live = new Set(copies.map((c) => c.k));
+  order.current = order.current.filter((k) => live.has(k));
+  copies.forEach((c) => {
+    if (!order.current.includes(c.k)) order.current.push(c.k);
+  });
+  const byKey = new Map(copies.map((c) => [c.k, c]));
+  const spines = order.current
+    .map((k) => byKey.get(k)!)
+    .reverse() // newest first = top of the stack
     .slice(0, MAX_SPINES);
   const justOpened = isOpen && Date.now() - openedAt.current < 900;
 
@@ -67,7 +77,7 @@ export default function BookshopCartDrawer() {
       <aside className="bd-panel" role="dialog" aria-label="Your bag">
         <div className="bd-head">
           <h2 className="serif">
-            Your bag <small>({count})</small>
+            Your bag {count > 0 && <small>({count})</small>}
           </h2>
           <button type="button" className="bd-close" onClick={close}>
             Close
@@ -83,26 +93,28 @@ export default function BookshopCartDrawer() {
           </div>
         ) : (
           <>
-            {/* the stack: each new copy drops in from the top and settles */}
+            {/* the stack: it is only as tall as its books; each new copy drops in on top and
+                everything below slides down to make room */}
             <div key={gen} className="bd-stack" aria-hidden="true">
-              {[...spines].reverse().map(({ it, n }, idx) => {
+              {spines.map(({ it, n }, idx) => {
                 const h = hash(`${it.id}${n}`);
                 const x = ((h % 17) - 8) * 1.2;
                 const r = (((h >> 3) % 9) - 4) * 0.35;
                 return (
+                  <div key={`${it.id}#${n}`} className="bd-slot" style={{ zIndex: 20 - idx }}>
                   <div
-                    key={`${it.id}#${n}`}
                     className="bd-spine"
                     style={{
                       ["--x" as string]: `${x}px`,
                       ["--r" as string]: `${r}deg`,
-                      ["--d" as string]: `${justOpened ? 380 + idx * 90 : 0}ms`,
+                      ["--d" as string]: `${justOpened ? 380 + (spines.length - 1 - idx) * 90 : 0}ms`,
                       ["--sc" as string]: SPINES[hash(it.productId) % SPINES.length],
                       width: `${82 + (h % 7)}%`,
                     }}
                   >
                     <span className="bd-tape">{subjectOf(it.name)}</span>
                     <span className="bd-st">{it.name}</span>
+                  </div>
                   </div>
                 );
               })}

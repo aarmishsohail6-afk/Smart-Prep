@@ -1,3 +1,4 @@
+import { loadBookGltf } from "@/lib/bookModel";
 // Shared helper: draws copies of /models/book.glb (with the cover art) into one canvas.
 // Same camera/lighting approach as BookArcHero (CSS-style 1100px perspective).
 //
@@ -77,7 +78,7 @@ export async function mountBooks(o: MountOpts): Promise<SceneController> {
   cam.position.z = PERSP;
   cam.updateMatrixWorld();
 
-  const gltf = await new GLTFLoader().loadAsync("/models/book.glb");
+  const gltf = await loadBookGltf(new GLTFLoader());
   const model = gltf.scene;
   const box = new THREE.Box3().setFromObject(model);
   const ctr = box.getCenter(new THREE.Vector3());

@@ -1,3 +1,4 @@
+import { loadBookGltf } from "@/lib/bookModel";
 // One shared WebGL canvas that draws /models/book.glb (the same model as the shelves and the
 // hero) over the product grid, one book per card tile. Cards are plain DOM; this only draws.
 import type { BookOrigin } from "@/components/shop/bookScene";
@@ -72,7 +73,7 @@ export async function mountCardBooks(o: Opts): Promise<CardController> {
   cam.position.z = PERSP;
   cam.updateMatrixWorld();
 
-  const gltf = await new GLTFLoader().loadAsync("/models/book.glb");
+  const gltf = await loadBookGltf(new GLTFLoader());
   const model = gltf.scene;
   const box = new THREE.Box3().setFromObject(model);
   const ctr = box.getCenter(new THREE.Vector3());

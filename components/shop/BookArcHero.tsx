@@ -1,5 +1,7 @@
 "use client";
 
+import { loadBookGltf } from "@/lib/bookModel";
+
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { BookOrigin, BookshopItem } from "@/components/shop/OpenBookModal";
 
@@ -15,6 +17,7 @@ const HERO_SCALE = 0.69;
 export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
   const [activeIndex, setActiveIndex] = useState(Math.floor((books.length - 1) / 2));
   const [webglReady, setWebglReady] = useState(false);
+  const [webglFailed, setWebglFailed] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dustRef = useRef<HTMLCanvasElement>(null);
@@ -204,7 +207,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
         });
 
         let hgt = 1;
-        const gltf = await new GLTFLoader().loadAsync("/models/book.glb");
+        const gltf = await loadBookGltf(new GLTFLoader());
         if (disposed) {
           renderer.dispose();
           return;
@@ -428,6 +431,7 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
       } catch (err) {
         console.warn("3D book arc unavailable", err);
         setWebglReady(false);
+        setWebglFailed(true);
       }
     };
 
@@ -461,10 +465,11 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
         </div>
 
         <div className="ah-aside">
-          <p className="cap">Curated by Examiners</p>
+          <p className="cap">Quality You Can Study With</p>
           <p>
-            Annotated past papers, syllabus notebooks, and thread-sewn study
-            editions printed on warm 90 gsm cream paper.
+            Past papers, comprehensive subject notes, and carefully prepared
+            revision booklets designed to make exam preparation easier, more
+            organised, and effective.
           </p>
         </div>
       </div>
@@ -481,8 +486,8 @@ export default function BookArcHero({ books, onOpenBook }: BookArcHeroProps) {
           the book
         </span>
 
-        {/* Fallback CSS book preview if WebGL hasn't initialized */}
-        {!webglReady && activeBook && (
+        {/* Stand-in only if WebGL itself fails (nothing is drawn while the model loads) */}
+        {webglFailed && !webglReady && activeBook && (
           <div
             className="w-44 h-64 rounded-r-lg flex flex-col justify-between p-5 relative z-10"
             style={{

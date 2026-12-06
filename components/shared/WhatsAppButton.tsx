@@ -18,12 +18,12 @@ export default function WhatsAppButton() {
         isProductPage ? "bottom-[84px] md:bottom-5 flex" : "bottom-4 md:bottom-5 flex"
       }`}
     >
-      <span className="hidden md:block absolute right-full mr-3 whitespace-nowrap bg-[#1D2244] text-[#C9C6D6] text-sm font-medium px-3 py-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none border border-[rgba(201,198,214,0.14)]">
+      <span className="fab-wa-pill hidden md:block absolute right-full mr-3 whitespace-nowrap bg-[#1D2244] text-[#C9C6D6] text-sm font-medium px-3 py-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none border border-[rgba(201,198,214,0.14)]">
         Chat on WhatsApp
       </span>
 
       <span
-        className="relative flex items-center justify-center w-12 h-12 md:w-14 md:h-14 rounded-full shadow-lg transition-transform duration-150 active:scale-[0.97]"
+        className="fab-wa-dot relative flex items-center justify-center w-12 h-12 md:w-14 md:h-14 rounded-full shadow-lg transition-transform duration-150 active:scale-[0.97]"
         style={{ backgroundColor: "#25D366" }}
       >
         <svg

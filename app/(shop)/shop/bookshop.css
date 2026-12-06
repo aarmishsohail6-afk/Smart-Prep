@@ -923,3 +923,30 @@ html:has(.shop-bookshop) { scrollbar-color: #c9b598 #f3ede3; scrollbar-width: au
 .shop-bookshop .bd-spine::after { display: none; }
 .shop-bookshop .bd-st { order: 0; color: #fff; padding: 0 14px; font-size: 13.5px; }
 .shop-bookshop .bd-tape { order: 1; background: none; box-shadow: none; max-width: 40%; min-width: 0; color: rgba(255, 255, 255, 0.88); font-size: 9.5px; letter-spacing: 0.2em; }
+
+/* ---- Bag drawer: the stack is only as tall as its books; new copies land on top ---- */
+.shop-bookshop .bd-stack { height: auto; min-height: 0; margin: 14px 40px 6px; justify-content: flex-start; padding-bottom: 8px; }
+.shop-bookshop .bd-stack::after { bottom: 2px; }
+.shop-bookshop .bd-slot { position: relative; width: 100%; display: flex; justify-content: center; margin-bottom: -4px; animation: bd-room 0.7s var(--ease) both; }
+.shop-bookshop .bd-slot .bd-spine { margin-bottom: 0; }
+@keyframes bd-room { from { max-height: 0; } to { max-height: 60px; } }
+.shop-bookshop .bd-items { padding-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .shop-bookshop .bd-slot { animation: none; } }
+
+/* ---- Header: slightly bigger search / account / bag ---- */
+.shop-bookshop .icon-btn-paper { width: 46px; height: 46px; }
+.shop-bookshop .bag-pill { height: 46px; padding: 0 20px; }
+.shop-bookshop .bag-pill.is-empty { width: 46px; padding: 0; justify-content: center; gap: 0; }
+
+/* ---- Zoom / sideways scroll: never show the site's dark page colour behind the shop ---- */
+html:has(.shop-bookshop), body:has(.shop-bookshop) { background: #f3ede3; }
+html:has(.shop-bookshop) { overflow-x: clip; }
+body:has(.shop-bookshop) { overflow-x: clip; max-width: 100%; }
+
+/* ---- Floating buttons in brand colours (shop pages only) ---- */
+.shop-bookshop .fab-top.fab-top { background: #fbf8f1; border: 1px solid rgba(42, 37, 33, 0.15); color: #2a2521; box-shadow: 0 10px 24px -12px rgba(70, 48, 25, 0.5); }
+.shop-bookshop .fab-top.fab-top:hover { background: #2a2521; border-color: #2a2521; color: #fbf8f1; }
+.shop-bookshop .fab-wa-pill.fab-wa-pill { background: #2a2521; color: #fbf8f1; border: 1px solid #2a2521; font-family: var(--font-sans); letter-spacing: 0.02em; }
+.shop-bookshop .fab-wa-dot.fab-wa-dot { background: #9c4a2f !important; box-shadow: 0 12px 26px -10px rgba(156, 74, 47, 0.7); transition: background-color 0.3s, transform 0.3s; }
+.shop-bookshop .group:hover .fab-wa-dot.fab-wa-dot { background: #2a2521 !important; }
+.shop-bookshop .fab-wa-dot svg { fill: #fbf8f1; }

@@ -11,6 +11,8 @@ import {
 } from "@/components/shop/BookshopChrome";
 import BookshopCartDrawer from "@/components/shop/BookshopCartDrawer";
 import "@/app/(shop)/shop/bookshop.css";
+import { useEffect } from "react";
+import { prefetchBookModel } from "@/lib/bookModel";
 
 interface ShopShellProps {
   children: React.ReactNode;
@@ -20,6 +22,9 @@ interface ShopShellProps {
 export default function ShopShell({ children, portals }: ShopShellProps) {
   const pathname = usePathname();
   const isBookshopHome = pathname === "/shop";
+  useEffect(() => {
+    if (isBookshopHome) prefetchBookModel().catch(() => {});
+  }, [isBookshopHome]);
 
   if (isBookshopHome) {
     return (
