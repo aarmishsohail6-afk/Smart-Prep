@@ -13,21 +13,15 @@ export function BookshopAnnouncement() {
   return (
     <div className="ann" role="region" aria-label="Bookshop notice">
       <span>
-        Free dispatch across Pakistan on orders over{" "}
-        <span className="ann-b">Rs 3,500</span>
-      </span>
-      <span aria-hidden="true" style={{ opacity: 0.45 }}>
-        ·
-      </span>
-      <span className="hidden sm:inline">
-        Printed to order on 90 gsm cream stock
+        Free delivery on orders over{" "}
+        <span className="ann-b">Rs 5,000</span>
       </span>
     </div>
   );
 }
 
 const NAV = [
-  { label: "Product", href: "/products" },
+  { label: "All Products", href: "/products" },
   { label: "Featured", href: "/products?isFeatured=true" },
   { label: "Bundle Deals", href: "/products?isBundleDeal=true" },
 ];

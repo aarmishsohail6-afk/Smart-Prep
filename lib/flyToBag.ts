@@ -1,28 +1,28 @@
 /**
  * Fly-to-bag animation.
- * Clones a cover element (the `.flyer`) and arcs it from its source rect to the
- * bag icon: 850ms, cubic-bezier(.5,0,.3,1), scaling down and rotating -18deg
- * mid-flight (Web Animations API). The solid book turns see-through within the first fifth of
- * the flight, leaving only its outline, so it reads as something dropping into the bag. Calls onLand when it arrives, bumps the bag.
+ * The book (a transparent render of the 3D model, or a cover image) is rebuilt as a small
+ * self-contained element, shrunk and carried to the bag icon along a curved (quadratic bezier)
+ * path. On the way its body turns see-through while a thin outline stays visible, then it drops
+ * into the icon. Everything is inline-styled, so it looks the same wherever it was launched from.
  */
 export interface FlyOptions {
-  /** Where the flyer starts (e.g. the cover's bounding rect). */
+  /** Where the flyer starts (the book's bounding rect). */
   from: DOMRect;
-  /** Element to clone (preferred: the real cover face). */
-  clone?: HTMLElement | null;
-  /** Fallbacks when there is nothing to clone. */
+  /** `image` is a transparent render of the 3D book: no card background or crop */
+  model?: boolean;
   image?: string;
   color?: string;
-  /** `image` is a transparent render of the 3D book: no card background, shadow or crop */
-  model?: boolean;
+  /** kept for older callers; the flyer is rebuilt rather than cloned */
+  clone?: HTMLElement | null;
   onLand?: () => void;
 }
 
-export const FLY_MS = 850;
-export const FLY_EASE = "cubic-bezier(.5,0,.3,1)";
+export const FLY_MS = 1050;
 
 export function getBagTarget(): HTMLElement | null {
-  return document.querySelector<HTMLElement>("[data-bag-target]");
+  const all = Array.from(document.querySelectorAll<HTMLElement>("[data-bag-target]"));
+  // the visible one (a hidden header can carry the attribute too)
+  return all.find((el) => el.getBoundingClientRect().width > 0) ?? all[0] ?? null;
 }
 
 export function bumpBag() {
@@ -34,120 +34,123 @@ export function bumpBag() {
   window.setTimeout(() => el.classList.remove("is-bump"), 600);
 }
 
-const GHOST_ID = "sps-ghost-filter";
-/** outline-only look: the silhouette's edge stays solid, the inside turns see-through */
-function ensureGhostFilter() {
-  if (document.getElementById(GHOST_ID + "-svg")) return;
-  const wrap = document.createElement("div");
-  wrap.id = GHOST_ID + "-svg";
-  wrap.setAttribute("aria-hidden", "true");
-  wrap.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
-  wrap.innerHTML = `<svg width="0" height="0" xmlns="http://www.w3.org/2000/svg"><filter id="${GHOST_ID}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-    <feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="d"/>
-    <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
-    <feFlood flood-color="#2a2521" flood-opacity="0.9" result="ink"/>
-    <feComposite in="ink" in2="ring" operator="in" result="edge"/>
-    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.16 0" result="faint"/>
-    <feMerge><feMergeNode in="faint"/><feMergeNode in="edge"/></feMerge>
-  </filter></svg>`;
-  document.body.appendChild(wrap);
-}
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
-export function flyToBag({ from, clone, image, color, model, onLand }: FlyOptions): void {
+export function flyToBag({ from, image, color, model, onLand }: FlyOptions): void {
   const target = getBagTarget();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let landed = false;
   const land = () => {
+    if (landed) return;
+    landed = true;
     onLand?.();
     bumpBag();
   };
-  if (!target || reduced || typeof Element.prototype.animate !== "function" || from.width < 2) {
+  if (!target || reduced || from.width < 2 || from.height < 2) {
     land();
     return;
   }
 
   const icon = target.querySelector("svg") || target;
   const t = icon.getBoundingClientRect();
-  const dx = t.left + t.width / 2 - (from.left + from.width / 2);
-  const dy = t.top + t.height / 2 - (from.top + from.height / 2);
-
-  let flyer: HTMLElement;
-  if (clone) {
-    flyer = clone.cloneNode(true) as HTMLElement;
-  } else {
-    flyer = document.createElement("div");
-    flyer.style.background = model && image
-      ? `url("${image}") center/contain no-repeat`
-      : image
-      ? `${color || "#b9a68a"} url("${image}") center/cover`
-      : color || "#b9a68a";
+  const x0 = from.left + from.width / 2;
+  const y0 = from.top + from.height / 2;
+  const x2 = t.left + t.width / 2;
+  const y2 = t.top + t.height / 2;
+  // control point: halfway across, lifted well above both ends, so the path is a clear arc
+  // (the arc's top stays on screen: peakY is where the path actually crests)
+  const peakY = Math.max(36, Math.min(y0, y2) - 110);
+  const x1 = x0 + (x2 - x0) * 0.35;
+  // lift the control point until the curve's highest point is exactly peakY
+  const crest = (cy: number) => {
+    let m = Infinity;
+    for (let k = 0; k <= 40; k++) {
+      const e = k / 40, u = 1 - e;
+      m = Math.min(m, u * u * y0 + 2 * u * e * cy + e * e * y2);
+    }
+    return m;
+  };
+  let lo = -2000, hi = Math.min(y0, y2);
+  for (let k = 0; k < 24; k++) {
+    const mid = (lo + hi) / 2;
+    if (crest(mid) > peakY) hi = mid;
+    else lo = mid;
   }
-  flyer.classList.add("flyer");
-  flyer.removeAttribute("id");
+  const y1 = (lo + hi) / 2;
+  const endScale = Math.max(0.06, Math.min(0.2, (t.height * 0.9) / from.height));
+
+  const flyer = document.createElement("div");
+  flyer.className = "flyer";
   Object.assign(flyer.style, {
     position: "fixed",
     left: `${from.left}px`,
     top: `${from.top}px`,
     width: `${from.width}px`,
     height: `${from.height}px`,
-    margin: "0",
-    inset: "auto",
-    right: "auto",
-    bottom: "auto",
-    zIndex: "9999",
+    zIndex: "2147483000",
     pointerEvents: "none",
-    transformOrigin: "50% 50%",
-    borderRadius: model ? "0" : "4px 2px 2px 4px",
-    boxShadow: model ? "none" : "0 18px 40px -16px rgba(70,48,25,.5)",
-    filter: model ? "drop-shadow(0 14px 18px rgba(70,48,25,.35))" : "",
     willChange: "transform, opacity",
-    transform: "none",
-    opacity: "1",
+    transformOrigin: "50% 50%",
   } as Partial<CSSStyleDeclaration>);
+
+  const body = document.createElement("div");
+  Object.assign(body.style, {
+    position: "absolute",
+    inset: "0",
+    borderRadius: model ? "0" : "3px 6px 6px 3px",
+    background: image
+      ? model
+        ? `url("${image}") center/contain no-repeat`
+        : `${color || "#b9a68a"} url("${image}") center/cover no-repeat`
+      : color || "#b9a68a",
+    boxShadow: model ? "none" : "0 18px 40px -16px rgba(70,48,25,.5)",
+    filter: model ? "drop-shadow(0 12px 14px rgba(70,48,25,.3))" : "none",
+  } as Partial<CSSStyleDeclaration>);
+
+  // outline that stays visible after the body has gone see-through
+  const edge = document.createElement("div");
+  Object.assign(edge.style, {
+    position: "absolute",
+    inset: model ? "6% 8%" : "0",
+    border: "2px solid rgba(42,37,33,.9)",
+    borderRadius: "5px",
+    opacity: "0",
+    boxSizing: "border-box",
+  } as Partial<CSSStyleDeclaration>);
+
+  flyer.append(body, edge);
   document.body.appendChild(flyer);
 
-  // a see-through twin (faint body, solid outline) takes over as the book heads for the bag
-  ensureGhostFilter();
-  const ghost = flyer.cloneNode(true) as HTMLElement;
-  ghost.classList.add("flyer-ghost");
-  Object.assign(ghost.style, {
-    boxShadow: "none",
-    filter: `url(#${GHOST_ID})`,
-    opacity: "0",
-  } as Partial<CSSStyleDeclaration>);
-  document.body.appendChild(ghost);
-
-  const arc = Math.min(140, Math.max(60, Math.abs(dx) * 0.18 + 50));
-  const anim = flyer.animate(
-    [
-      { transform: "translate(0px,0px) scale(1) rotate(0deg)", opacity: 1, offset: 0 },
-      { transform: `translate(${dx * 0.18}px,${dy * 0.18 - arc * 0.6}px) scale(.85) rotate(-6deg)`, opacity: 0, offset: 0.22 },
-      { transform: `translate(${dx * 0.5}px,${dy * 0.5 - arc}px) scale(.55) rotate(-18deg)`, opacity: 0, offset: 0.5 },
-      { transform: `translate(${dx}px,${dy}px) scale(.08) rotate(-18deg)`, opacity: 0, offset: 1 },
-    ],
-    { duration: FLY_MS, easing: FLY_EASE, fill: "forwards" }
-  );
-  const gFrames = [
-    { transform: "translate(0px,0px) scale(1) rotate(0deg)", opacity: 0, offset: 0 },
-    { transform: `translate(${dx * 0.18}px,${dy * 0.18 - arc * 0.6}px) scale(.85) rotate(-6deg)`, opacity: 1, offset: 0.22 },
-    {
-      transform: `translate(${dx * 0.5}px,${dy * 0.5 - arc}px) scale(.55) rotate(-18deg)`,
-      opacity: 1,
-      offset: 0.5,
-    },
-    { transform: `translate(${dx * 0.9}px,${dy * 0.9}px) scale(.2) rotate(-18deg)`, opacity: 0.85, offset: 0.85 },
-    { transform: `translate(${dx}px,${dy}px) scale(.08) rotate(-18deg)`, opacity: 0, offset: 1 },
-  ];
-  const ganim = ghost.animate(gFrames, { duration: FLY_MS, easing: FLY_EASE, fill: "forwards" });
-  let done = false;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    flyer.remove();
-    ghost.remove();
-    ganim.cancel();
-    land();
+  const start = performance.now();
+  let raf = 0;
+  const step = (now: number) => {
+    const p = clamp((now - start) / FLY_MS);
+    const e = ease(p);
+    const u = 1 - e;
+    const x = u * u * x0 + 2 * u * e * x1 + e * e * x2;
+    const y = u * u * y0 + 2 * u * e * y1 + e * e * y2;
+    const s = 1 + (endScale - 1) * e;
+    const rot = -16 * Math.sin(Math.PI * Math.min(1, e * 1.1));
+    flyer.style.transform = `translate(${x - x0}px, ${y - y0}px) scale(${s}) rotate(${rot}deg)`;
+    // body: solid -> see-through between 12% and 45% of the flight; outline fades in as it goes
+    const seeThrough = clamp((p - 0.12) / 0.33);
+    body.style.opacity = String(1 - 0.82 * seeThrough);
+    edge.style.opacity = String(seeThrough);
+    // dropping into the icon
+    flyer.style.opacity = String(p > 0.88 ? 1 - (p - 0.88) / 0.12 : 1);
+    if (p < 1) raf = requestAnimationFrame(step);
+    else {
+      flyer.remove();
+      land();
+    }
   };
-  anim.onfinish = finish;
-  anim.oncancel = finish;
-  window.setTimeout(finish, FLY_MS + 400); // safety net
+  raf = requestAnimationFrame(step);
+  // safety net: if frames are throttled (background tab), still finish
+  window.setTimeout(() => {
+    if (landed) return;
+    cancelAnimationFrame(raf);
+    flyer.remove();
+    land();
+  }, FLY_MS + 1500);
 }

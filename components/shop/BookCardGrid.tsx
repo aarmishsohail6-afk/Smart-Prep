@@ -114,7 +114,7 @@ export default function BookCardGrid({
       const r = snap.rect;
       flyToBag({ from: new DOMRect(r.left, r.top, r.width, r.height), image: snap.url, model: true, onLand: land });
     } else if (fr && front) {
-      flyToBag({ from: fr, clone: front, image: b.image, color: b.spineColor, onLand: land });
+      flyToBag({ from: fr, image: b.image, color: b.spineColor, onLand: land });
     } else land();
   };
 

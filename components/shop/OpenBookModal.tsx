@@ -150,7 +150,7 @@ export default function OpenBookModal({ book, origin, onClose }: OpenBookModalPr
             const front = coverRef.current?.querySelector<HTMLElement>(".ob-front") ?? null;
             const rect = (front ?? coverRef.current)?.getBoundingClientRect();
             if (rect && rect.width > 0) {
-              flyToBag({ from: rect, clone: front, image: book?.image, color: book?.spineColor, onLand: bagLand });
+              flyToBag({ from: rect, image: book?.image, color: book?.spineColor, onLand: bagLand });
             } else bagLand();
             setOn(false);
             fly.style.transition = "opacity 0.2s ease";
