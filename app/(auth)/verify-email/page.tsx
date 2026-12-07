@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, useState, Suspense, useRef, useCallback } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
+import MarginaliaNav from "@/components/auth/MarginaliaNav";
+import "@/app/(auth)/auth-marginalia.css";
 
 type VerifyState = "idle" | "submitting" | "verified" | "error";
+
+const SHELF_BOOKS = [
+  { title: "Pakistan Studies", sub: "Paper 1 & 2", color: "#9c4a2f" },
+  { title: "Islamiyat 2058", sub: "Primary Texts", color: "#2f6b5e" },
+  { title: "Physics 9702", sub: "Mechanics", color: "#4a3d33", lean: true },
+  { title: "Math 4024", sub: "Non-Calculator", color: "#3f4b57" },
+  { title: "Chemistry", sub: "Physical Notes", color: "#6b4f2a" },
+];
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
@@ -16,8 +26,11 @@ function VerifyEmailContent() {
 
   const [email, setEmail] = useState(initialEmail);
   const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
-  const [focusedIndex, setFocusedIndex] = useState<number>(0);
-  const [state, setState] = useState<VerifyState>(legacyToken ? "submitting" : "idle");
+  const [state, setState] = useState<VerifyState>(
+    legacyToken ? "submitting" : "idle"
+  );
+  const [bookSpread, setBookSpread] = useState(false);
+  const [shake, setShake] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [countdown, setCountdown] = useState(initialEmail ? 60 : 0);
   const [isResending, setIsResending] = useState(false);
@@ -26,7 +39,15 @@ function VerifyEmailContent() {
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
   const hasVerifiedLegacy = useRef(false);
 
-  // Support any legacy link token seamlessly
+  const triggerVerifiedCelebration = useCallback(() => {
+    setState("verified");
+    setTimeout(() => setBookSpread(true), 420);
+    setTimeout(() => {
+      router.push("/login?verified=true");
+    }, 2400);
+  }, [router]);
+
+  // Legacy token link verification support
   useEffect(() => {
     if (legacyToken && !hasVerifiedLegacy.current) {
       hasVerifiedLegacy.current = true;
@@ -34,8 +55,7 @@ function VerifyEmailContent() {
         .then(async (res) => {
           const data = await res.json();
           if (res.ok) {
-            setState("verified");
-            setTimeout(() => router.push("/login?verified=true"), 1600);
+            triggerVerifiedCelebration();
           } else {
             setState("error");
             setErrorMessage(data.error || "Verification link expired.");
@@ -43,16 +63,20 @@ function VerifyEmailContent() {
         })
         .catch(() => {
           setState("error");
-          setErrorMessage("Verification failed. Please enter your code.");
+          setErrorMessage("Verification failed. Enter your 6-digit code below.");
         });
     }
-  }, [legacyToken, router]);
+  }, [legacyToken, triggerVerifiedCelebration]);
 
   useEffect(() => {
     if (countdown <= 0) return;
     const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [countdown]);
+
+  useEffect(() => {
+    setTimeout(() => inputsRef.current[0]?.focus(), 350);
+  }, []);
 
   const submitCode = useCallback(
     async (code: string) => {
@@ -64,6 +88,7 @@ function VerifyEmailContent() {
 
       setState("submitting");
       setErrorMessage("");
+      setShake(false);
 
       try {
         const res = await fetch("/api/verification", {
@@ -74,30 +99,34 @@ function VerifyEmailContent() {
         const data = await res.json();
 
         if (res.ok) {
-          setState("verified");
-          setTimeout(() => {
-            router.push("/login?verified=true");
-          }, 1500);
+          triggerVerifiedCelebration();
         } else {
           setState("error");
-          setErrorMessage(data.error || "Invalid code. Please try again.");
+          setShake(true);
+          setErrorMessage(
+            data.error || "That code doesn't match. Check the email and try again."
+          );
           setTimeout(() => {
+            setShake(false);
             setDigits(["", "", "", "", "", ""]);
-            setFocusedIndex(0);
             inputsRef.current[0]?.focus();
-          }, 420);
+          }, 480);
         }
       } catch {
         setState("error");
+        setShake(true);
         setErrorMessage("Something went wrong. Please try again.");
       }
     },
-    [email, router]
+    [email, triggerVerifiedCelebration]
   );
 
   const handleDigitChange = (index: number, raw: string) => {
     if (state === "submitting" || state === "verified") return;
-    if (state === "error") setState("idle");
+    if (state === "error") {
+      setState("idle");
+      setErrorMessage("");
+    }
 
     const cleaned = raw.replace(/\D/g, "");
     if (!cleaned) {
@@ -107,7 +136,6 @@ function VerifyEmailContent() {
       return;
     }
 
-    // Handle multi-digit paste or SMS autofill
     if (cleaned.length > 1) {
       const pasted = cleaned.slice(0, 6).split("");
       const next = ["", "", "", "", "", ""];
@@ -115,10 +143,8 @@ function VerifyEmailContent() {
         next[i] = d;
       });
       setDigits(next);
-      const nextFocus = Math.min(pasted.length, 5);
-      setFocusedIndex(nextFocus);
-      inputsRef.current[nextFocus]?.focus();
-
+      const focusIdx = Math.min(pasted.length, 5);
+      inputsRef.current[focusIdx]?.focus();
       if (pasted.length === 6) {
         submitCode(next.join(""));
       }
@@ -130,7 +156,6 @@ function VerifyEmailContent() {
     setDigits(next);
 
     if (index < 5) {
-      setFocusedIndex(index + 1);
       inputsRef.current[index + 1]?.focus();
     }
 
@@ -139,9 +164,11 @@ function VerifyEmailContent() {
     }
   };
 
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (
+    index: number,
+    e: React.KeyboardEvent<HTMLInputElement>
+  ) => {
     if (state === "submitting" || state === "verified") return;
-
     if (e.key === "Backspace") {
       if (digits[index]) {
         const next = [...digits];
@@ -151,14 +178,11 @@ function VerifyEmailContent() {
         const next = [...digits];
         next[index - 1] = "";
         setDigits(next);
-        setFocusedIndex(index - 1);
         inputsRef.current[index - 1]?.focus();
       }
     } else if (e.key === "ArrowLeft" && index > 0) {
-      setFocusedIndex(index - 1);
       inputsRef.current[index - 1]?.focus();
     } else if (e.key === "ArrowRight" && index < 5) {
-      setFocusedIndex(index + 1);
       inputsRef.current[index + 1]?.focus();
     }
   };
@@ -177,7 +201,7 @@ function VerifyEmailContent() {
       });
       const data = await res.json();
       if (res.ok) {
-        setResendNotice("New code sent");
+        setResendNotice("A fresh code is on its way.");
         setCountdown(60);
       } else {
         setErrorMessage(data.error || "Could not resend code.");
@@ -189,163 +213,193 @@ function VerifyEmailContent() {
     }
   };
 
+  const codeComplete = digits.every((d) => d !== "");
+
   return (
-    <div className="min-h-screen bg-[#101329] flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-6">
-          <Link href="/" className="inline-block">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              <span className="text-[#C9C6D6]">SmartPrep</span>{" "}
-              <span className="text-[#C8FF1F]">Station</span>
-            </h1>
-          </Link>
-        </div>
+    <div className="auth-marginalia">
+      <MarginaliaNav />
 
-        {/* Concentric Card */}
-        <div className="bg-[#1D2244] rounded-[28px] p-6 sm:rounded-[32px] sm:p-8 auth-card-shadow text-center">
-          <h2 className="text-2xl font-bold text-[#C9C6D6] tracking-tight">
-            Enter the code
-          </h2>
-          {initialEmail ? (
-            <p className="text-[#C9C6D6] text-sm mt-1.5">
-              Sent to <span className="text-[#C9C6D6] font-medium">{email}</span>
-            </p>
-          ) : (
-            <div className="mt-4 text-left">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Your email address"
-                aria-label="Email address"
-                className="w-full bg-[#161A35] rounded-[12px] px-4 py-2.5 text-[#C9C6D6] placeholder-[#9995AD] text-sm focus:outline-none focus:ring-2 focus:ring-[#C8FF1F]"
-              />
-            </div>
-          )}
-
-          {/* State Visual Area */}
-          <div className="my-8 min-h-[72px] flex items-center justify-center">
-            {state === "submitting" ? (
-              /* Animated morphing 3-dot loader */
-              <div className="flex items-center justify-center gap-2.5 py-4" aria-label="Verifying code">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#C8FF1F] animate-bounce [animation-delay:-0.24s]" />
-                <span className="w-2.5 h-2.5 rounded-full bg-[#C8FF1F] animate-bounce [animation-delay:-0.12s]" />
-                <span className="w-2.5 h-2.5 rounded-full bg-[#C8FF1F] animate-bounce" />
-              </div>
-            ) : state === "verified" ? (
-              /* Animated checkmark + Verified feedback */
-              <div className="flex flex-col items-center gap-2">
-                <svg
-                  className="w-11 h-11 text-[#C8FF1F]"
-                  viewBox="0 0 36 36"
-                  fill="none"
-                >
-                  <path
-                    d="M8 18.5L14.8 25.2L28 11"
-                    stroke="currentColor"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="animate-otp-digit"
-                  />
-                </svg>
-                <span className="text-sm font-medium text-[#C9C6D6]">
-                  Verified
-                </span>
-              </div>
-            ) : (
-              /* 6 Borderless High-Contrast OTP Digit Tiles */
+      <main className="m-stage is-verify">
+        {/* Left: 3D Marginalia Bookshelf + Opening Book Spread */}
+        <section className="m-shelf" aria-hidden="true">
+          <div className="m-book-row">
+            {SHELF_BOOKS.map((b, i) => (
               <div
-                className={`flex items-center justify-center gap-2 sm:gap-2.5 ${
-                  state === "error" ? "animate-otp-shake" : ""
-                }`}
+                key={i}
+                className={`m-slot ${b.lean ? "lean" : ""}`}
+                tabIndex={0}
               >
-                {digits.map((digit, i) => {
-                  const isFocused = focusedIndex === i;
-                  return (
-                    <div
-                      key={i}
-                      className={`relative w-11 h-14 sm:w-12 sm:h-16 rounded-[12px] otp-tile-shadow transition-all duration-150 flex items-center justify-center ${
-                        state === "error"
-                          ? "bg-[#2e1627] ring-2 ring-red-400"
-                          : isFocused
-                          ? "bg-[#252B54] ring-2 ring-[#C8FF1F]"
-                          : digit
-                          ? "bg-[#252B54]"
-                          : "bg-[#101329]"
-                      }`}
-                    >
-                      <input
-                        ref={(el) => {
-                          inputsRef.current[i] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete={i === 0 ? "one-time-code" : "off"}
-                        maxLength={6}
-                        value={digit}
-                        aria-label={`Digit ${i + 1}`}
-                        autoFocus={i === 0}
-                        onFocus={() => setFocusedIndex(i)}
-                        onChange={(e) => handleDigitChange(i, e.target.value)}
-                        onKeyDown={(e) => handleKeyDown(i, e)}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                      />
-                      {digit ? (
-                        <span
-                          key={`${i}-${digit}`}
-                          className={`font-space-mono text-2xl sm:text-[26px] font-bold animate-otp-digit pointer-events-none select-none ${
-                            state === "error" ? "text-red-300" : "text-[#C9C6D6]"
-                          }`}
-                        >
-                          {digit}
-                        </span>
-                      ) : (
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full pointer-events-none ${
-                            isFocused ? "bg-[#C8FF1F]" : "bg-[#C8FF1F]/25"
-                          }`}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
+                <div className="m-book" style={{ ["--c" as string]: b.color }}>
+                  <div className="face-back" />
+                  <div className="face-pages" />
+                  <div className="face-spine">{b.title}</div>
+                  <div className="face-front">
+                    {b.title}
+                    <small>{b.sub}</small>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="m-plank" />
+
+          {/* Opening book animation on verification success */}
+          <div
+            className={`m-open ${state === "verified" ? "on" : ""} ${
+              bookSpread ? "spread" : ""
+            }`}
+          >
+            <div className="m-ob">
+              <div className="m-ob-page">
+                <p>
+                  Welcome in. Your account is ready, and the first shelf is
+                  waiting for you.
+                </p>
+              </div>
+              <div className="m-ob-cover">
+                <div className="m-ob-out">Smart Prep Station</div>
+                <div className="m-ob-in">
+                  <span>
+                    <i>S</i>Ex libris
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right: 6-Digit Verification Panel */}
+        <section className="w-full max-w-[440px]">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (codeComplete) submitCode(digits.join(""));
+            }}
+            noValidate
+          >
+            <div className="m-eyebrow">One last step</div>
+            <h1 className="m-h1" style={{ fontSize: "clamp(38px, 4.4vw, 58px)" }}>
+              Check your <em>inbox</em>.
+            </h1>
+
+            {initialEmail ? (
+              <p className="mb-6" style={{ color: "var(--dim)" }}>
+                We sent a 6-digit code to{" "}
+                <b style={{ color: "var(--ink)", fontWeight: 500 }}>{email}</b>.
+                Enter it below to open your account.
+              </p>
+            ) : (
+              <div className="mb-4">
+                <div className="m-field">
+                  <input
+                    id="v-mail"
+                    type="email"
+                    placeholder=" "
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                  <label htmlFor="v-mail">Email address</label>
+                </div>
               </div>
             )}
-          </div>
 
-          {errorMessage && state === "error" && (
-            <p className="text-red-300 text-xs mb-4">{errorMessage}</p>
-          )}
-
-          {resendNotice && (
-            <p className="text-[#C8FF1F] text-xs mb-4">{resendNotice}</p>
-          )}
-
-          {/* Quiet footer action */}
-          {state !== "verified" && (
-            <div className="flex items-center justify-center gap-4 text-xs text-[#9995AD]">
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={countdown > 0 || isResending || !email.trim()}
-                className="hover:text-[#C9C6D6] disabled:opacity-50 transition-colors"
-              >
-                {countdown > 0
-                  ? `Resend in ${countdown}s`
-                  : isResending
-                  ? "Sending..."
-                  : "Resend code"}
-              </button>
-              <span aria-hidden="true">·</span>
-              <Link href="/login" className="hover:text-[#C9C6D6] transition-colors">
-                Back to login
-              </Link>
+            <div className={`m-code ${shake ? "shake" : ""}`}>
+              {digits.map((digit, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => {
+                    inputsRef.current[idx] = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete={idx === 0 ? "one-time-code" : "off"}
+                  maxLength={6}
+                  aria-label={`Digit ${idx + 1}`}
+                  value={digit}
+                  disabled={state === "submitting" || state === "verified"}
+                  onChange={(e) => handleDigitChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleKeyDown(idx, e)}
+                  className={digit ? "filled" : ""}
+                />
+              ))}
             </div>
-          )}
-        </div>
-      </div>
+
+            {errorMessage && (
+              <p className="m-msg mb-3" role="alert">
+                {errorMessage}
+              </p>
+            )}
+
+            {resendNotice && (
+              <p
+                className="text-xs mb-3"
+                style={{ color: "var(--accent)" }}
+                role="status"
+              >
+                {resendNotice}
+              </p>
+            )}
+
+            {state !== "verified" ? (
+              <>
+                <button
+                  type="submit"
+                  className="m-btn wide"
+                  disabled={!codeComplete || state === "submitting"}
+                >
+                  {state === "submitting" ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Verifying code…
+                    </>
+                  ) : (
+                    "Verify email"
+                  )}
+                </button>
+
+                <p className="m-alt leading-relaxed">
+                  {countdown > 0 ? (
+                    <span>
+                      Didn&apos;t get it? Resend in{" "}
+                      <b className="font-medium tabular-nums">{countdown}</b>s
+                    </span>
+                  ) : (
+                    <>
+                      Didn&apos;t get it?{" "}
+                      <button
+                        type="button"
+                        onClick={handleResend}
+                        disabled={isResending}
+                        className="m-link"
+                      >
+                        {isResending ? "Sending…" : "Send a new code"}
+                      </button>
+                    </>
+                  )}
+                  <br />
+                  Wrong address?{" "}
+                  <Link href="/register" className="m-link">
+                    Change email
+                  </Link>
+                </p>
+              </>
+            ) : (
+              <div className="mt-6">
+                <div className="m-eyebrow">Verified</div>
+                <p
+                  className="my-2 text-[28px] italic font-light leading-[1.15]"
+                  style={{ fontFamily: "var(--serif)" }}
+                >
+                  You&apos;re in. Welcome to the shop.
+                </p>
+                <Link href="/login?verified=true" className="m-btn mt-3">
+                  Continue to sign in
+                </Link>
+              </div>
+            )}
+          </form>
+        </section>
+      </main>
     </div>
   );
 }
@@ -354,12 +408,15 @@ export default function VerifyEmailPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#101329] flex items-center justify-center">
-          <Loader2 className="w-8 h-8 text-[#C8FF1F] animate-spin" />
+        <div
+          className="min-h-screen flex items-center justify-center"
+          style={{ background: "#f3ede3", color: "#9c4a2f" }}
+        >
+          <Loader2 className="w-7 h-7 animate-spin" />
         </div>
       }
     >
       <VerifyEmailContent />
     </Suspense>
   );
-}
+}
