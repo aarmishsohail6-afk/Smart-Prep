@@ -22,11 +22,13 @@ export function startOrbit(row: HTMLDivElement | null) {
     const cy = slot.offsetTop + slot.offsetHeight / 2;
     slot.style.transformOrigin = `${hubX - slot.offsetLeft}px ${hubY - slot.offsetTop}px`;
     const angle = ((i * 60 - 150) * Math.PI) / 180;
-    const dx = hubX + RADIUS * Math.cos(angle) - cx;
-    const dy = hubY + RADIUS * Math.sin(angle) - cy;
-    const at = (deg: number) =>
-      `rotate(${deg}deg) translate(${dx}px, ${dy}px) scale(${SCALE})`;
-    return { slot, at, hub: `translate(${hubX - cx}px, ${hubY - cy}px) scale(0.15)` };
+    // scale() also works around the hub, so cancel its pull on each tile
+    const place = (rx: number, ry: number, k: number) =>
+      `translate(${rx - k * (cx - hubX)}px, ${ry - k * (cy - hubY)}px) scale(${k})`;
+    const rx = RADIUS * Math.cos(angle);
+    const ry = RADIUS * Math.sin(angle);
+    const at = (deg: number) => `rotate(${deg}deg) ${place(rx, ry, SCALE)}`;
+    return { slot, at, hub: `rotate(0deg) ${place(0, 0, 0.15)}` };
   });
 
   const gather = paths.map(({ slot, at }) =>
