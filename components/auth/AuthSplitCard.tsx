@@ -235,10 +235,11 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
             onSubmit={handleLoginSubmit}
             noValidate
           >
+            <div className="form-inner">
             <div className="anim" style={{ ["--D" as string]: 0, ["--S" as string]: 0 }}>
-              <div className="m-eyebrow">Your account</div>
+              <div className="m-eyebrow">YOUR ACCOUNT</div>
               <h1 className="m-h1">
-                Welcome <em>back</em> to the shop.
+                Welcome <em>back!</em>
               </h1>
             </div>
 
@@ -402,6 +403,7 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
                 Create an account
               </button>
             </p>
+            </div>
           </form>
 
           {/* ================= LOGIN ASIDE INFO (Right Curtain) ================= */}
@@ -413,19 +415,19 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
               className="m-pill anim"
               style={{ ["--D" as string]: 0, ["--S" as string]: 0 }}
             >
-              Smart Prep Station
+              SMART PREP STATION
             </span>
             <h2
               className="cv-heading anim"
               style={{ ["--D" as string]: 1, ["--S" as string]: 1 }}
             >
-              Welcome <em>back</em>.
+              Ready to <em>excel</em> again.
             </h2>
             <p
               className="cv-copy anim"
               style={{ ["--D" as string]: 2, ["--S" as string]: 2 }}
             >
-              Sign in to pick up your saved study shelves, past papers, and orders right where you left off.
+              Sign in to access your saved study materials, browse past papers, track your orders, and continue your journey towards better grades.
             </p>
           </aside>
 
@@ -437,10 +439,11 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
             onSubmit={handleRegisterSubmit}
             noValidate
           >
+            <div className="form-inner">
             <div className="anim" style={{ ["--D" as string]: 17, ["--S" as string]: 0 }}>
-              <div className="m-eyebrow">Join Smart Prep</div>
+              <div className="m-eyebrow">JOIN SMART PREP STATION</div>
               <h1 className="m-h1">
-                Pull up a <em>chair</em>.
+                Your journey to <em>better grades.</em>
               </h1>
             </div>
 
@@ -637,6 +640,7 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
                 Sign in
               </button>
             </p>
+            </div>
           </form>
 
           {/* ================= REGISTER ASIDE INFO (Left Curtain) ================= */}
@@ -648,19 +652,19 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
               className="m-pill anim"
               style={{ ["--D" as string]: 17, ["--S" as string]: 0 }}
             >
-              New Reader
+              NEW STUDENT
             </span>
             <h2
               className="cv-heading anim"
               style={{ ["--D" as string]: 18, ["--S" as string]: 1 }}
             >
-              Pull up a <em>chair</em>.
+              Register <em>now!</em>
             </h2>
             <p
               className="cv-copy anim"
               style={{ ["--D" as string]: 19, ["--S" as string]: 2 }}
             >
-              One quiet account for your bag, reading list, and printed syllabus editions.
+              Your one-stop study destination for past papers, subject notes, revision booklets, and everything you need to prepare better.
             </p>
           </aside>
         </div>
