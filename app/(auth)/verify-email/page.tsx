@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import MarginaliaNav from "@/components/auth/MarginaliaNav";
 import "@/app/(auth)/auth-marginalia.css";
+import { startOrbit } from "./orbit";
 
 type VerifyState = "idle" | "submitting" | "verified" | "error";
 
@@ -38,6 +39,7 @@ function VerifyEmailContent() {
 
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
   const hasVerifiedLegacy = useRef(false);
+  const codeRef = useRef<HTMLDivElement>(null);
 
   const triggerVerifiedCelebration = useCallback(() => {
     setState("verified");
@@ -90,6 +92,9 @@ function VerifyEmailContent() {
       setErrorMessage("");
       setShake(false);
 
+      // Tiles orbit while the server checks the code
+      const orbit = startOrbit(codeRef.current);
+
       try {
         const res = await fetch("/api/verification", {
           method: "PUT",
@@ -97,6 +102,8 @@ function VerifyEmailContent() {
           body: JSON.stringify({ email: email.trim(), otp: code }),
         });
         const data = await res.json();
+
+        await orbit.settle(res.ok);
 
         if (res.ok) {
           triggerVerifiedCelebration();
@@ -113,6 +120,7 @@ function VerifyEmailContent() {
           }, 480);
         }
       } catch {
+        await orbit.settle(false);
         setState("error");
         setShake(true);
         setErrorMessage("Something went wrong. Please try again.");
@@ -303,7 +311,16 @@ function VerifyEmailContent() {
               </div>
             )}
 
-            <div className={`m-code ${shake ? "shake" : ""}`}>
+            <div
+              ref={codeRef}
+              className={`m-code ${shake ? "shake bad" : ""} ${
+                state === "verified" ? "ok" : ""
+              }`}
+            >
+              <svg className="m-orbit-ring" viewBox="-80 -80 160 160" aria-hidden="true">
+                <circle r="72" />
+              </svg>
+              <span className="m-orbit-hub" aria-hidden="true" />
               {digits.map((digit, idx) => (
                 <input
                   key={idx}
