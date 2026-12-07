@@ -27,16 +27,35 @@ export default function ShopShell({ children, portals }: ShopShellProps) {
   }, [isBookshopHome]);
 
   // On a fresh visit the page opens with the notice bar already scrolled away, so the header sits
-  // at the very top and the hero (Physics in the middle) is framed right under it.
+  // at the very top and the hero (Physics in the middle) is framed right under it. Next.js and the
+  // browser both reset the scroll position after hydration, so this is re-applied for a moment
+  // (until the visitor scrolls or touches the page themselves).
   useEffect(() => {
     if (!isBookshopHome) return;
+    let nav: PerformanceNavigationTiming | undefined;
     try {
-      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-      if (nav && (nav.type === "reload" || nav.type === "back_forward")) return; // keep the browser's own position
-      if (window.location.hash || window.scrollY > 0) return;
-      const ann = document.querySelector<HTMLElement>(".shop-bookshop .ann");
-      if (ann) window.scrollTo({ top: ann.offsetHeight, behavior: "instant" as ScrollBehavior });
+      nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     } catch {}
+    if (nav && (nav.type === "reload" || nav.type === "back_forward")) return; // keep the browser's own position
+    if (window.location.hash) return;
+    let touched = false;
+    const stop = () => { touched = true; };
+    const evs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    evs.forEach((e) => window.addEventListener(e, stop, { passive: true, once: true }));
+    const apply = () => {
+      if (touched) return;
+      const ann = document.querySelector<HTMLElement>(".shop-bookshop .ann");
+      const y = ann ? ann.offsetHeight : 0;
+      if (y > 0 && window.scrollY < y) window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+    };
+    apply();
+    const ts = [0, 60, 200, 500, 1000].map((ms) => window.setTimeout(apply, ms));
+    const r = requestAnimationFrame(() => requestAnimationFrame(apply));
+    return () => {
+      ts.forEach(clearTimeout);
+      cancelAnimationFrame(r);
+      evs.forEach((e) => window.removeEventListener(e, stop));
+    };
   }, [isBookshopHome]);
 
   if (isBookshopHome) {

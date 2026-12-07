@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 
 export default function ToastProvider() {
   const pathname = usePathname();
-  // the bookshop home gets the paper-theme pill; everything else keeps the original look
-  if (pathname === "/shop") {
+  // every storefront page gets the pill; the admin area keeps the original look
+  if (!pathname?.startsWith("/admin")) {
     return (
       <Toaster
         position="bottom-center"

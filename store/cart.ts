@@ -68,11 +68,8 @@ export const useCartStore = create<CartStore>()(
           const { useUIStore } = require("@/store/ui");
           useUIStore.getState().addToast({
             type: "success",
-            title: "Added to Cart",
-            // Show variant in toast when present
-            message: item.variant
-              ? `${item.name} — ${item.variant}`
-              : item.name,
+            // one line, e.g. "Physics Notes is in your bag"
+            title: `${item.name} is in your bag`,
           });
         } catch {
           // silent fail if store not available
