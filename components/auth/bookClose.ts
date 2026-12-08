@@ -62,17 +62,17 @@ export function closeBookTo(stage: HTMLElement | null, navigate: () => void) {
   rightPage.appendChild(cast);
 
   const leftPage = document.createElement("div");
-  leftPage.style.cssText = `position:absolute;left:0;top:0;width:${half}px;height:${H}px;transform-origin:100% 50%;transform-style:preserve-3d;will-change:transform;filter:drop-shadow(-6px 4px 12px rgba(70,48,25,.35))`;
+  leftPage.style.cssText = `position:absolute;left:0;top:0;width:${half}px;height:${H}px;transform-origin:100% 50%;transform-style:preserve-3d;will-change:transform`;
 
   const front = document.createElement("div");
-  front.style.cssText = "position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden";
+  front.style.cssText = "position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:-8px 5px 16px rgba(70,48,25,.3)";
   front.appendChild(snapshot());
   const shade = document.createElement("div"); // darkens the page as it turns edge-on
   shade.style.cssText = "position:absolute;inset:0;opacity:0;background:linear-gradient(to left,rgba(42,36,31,.5),rgba(42,36,31,.15))";
   front.appendChild(shade);
 
   const back = document.createElement("div");
-  back.style.cssText = `position:absolute;inset:0;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:${BACK_FACE}`;
+  back.style.cssText = `position:absolute;inset:0;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:-8px 5px 16px rgba(70,48,25,.3);background:${BACK_FACE}`;
 
   leftPage.append(back, front);
   book.append(rightPage, leftPage);
