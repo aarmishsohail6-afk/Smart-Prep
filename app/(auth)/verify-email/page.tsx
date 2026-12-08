@@ -2,21 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import MarginaliaNav from "@/components/auth/MarginaliaNav";
 import "@/app/(auth)/auth-marginalia.css";
 import { startOrbit } from "./orbit";
+import { flipTo } from "./pageFlip";
 
 type VerifyState = "idle" | "submitting" | "verified" | "error";
-
-const SHELF_BOOKS = [
-  { title: "Pakistan Studies", sub: "Paper 1 & 2", color: "#9c4a2f" },
-  { title: "Islamiyat 2058", sub: "Primary Texts", color: "#2f6b5e" },
-  { title: "Physics 9702", sub: "Mechanics", color: "#4a3d33", lean: true },
-  { title: "Math 4024", sub: "Non-Calculator", color: "#3f4b57" },
-  { title: "Chemistry", sub: "Physical Notes", color: "#6b4f2a" },
-];
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
@@ -30,7 +22,6 @@ function VerifyEmailContent() {
   const [state, setState] = useState<VerifyState>(
     legacyToken ? "submitting" : "idle"
   );
-  const [bookSpread, setBookSpread] = useState(false);
   const [shake, setShake] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [countdown, setCountdown] = useState(initialEmail ? 60 : 0);
@@ -41,13 +32,11 @@ function VerifyEmailContent() {
   const hasVerifiedLegacy = useRef(false);
   const codeRef = useRef<HTMLDivElement>(null);
 
+  const stageRef = useRef<HTMLDivElement>(null);
+
   const triggerVerifiedCelebration = useCallback(() => {
     setState("verified");
-    setTimeout(() => setBookSpread(true), 420);
-    setTimeout(() => {
-      router.push("/login?verified=true");
-    }, 2400);
-  }, [router]);
+  }, []);
 
   // Legacy token link verification support
   useEffect(() => {
@@ -224,60 +213,12 @@ function VerifyEmailContent() {
   const codeComplete = digits.every((d) => d !== "");
 
   return (
-    <div className="auth-marginalia">
+    <div className="auth-marginalia" ref={stageRef}>
       <MarginaliaNav />
 
       <main className="m-stage is-verify">
-        {/* Left: 3D Marginalia Bookshelf + Opening Book Spread */}
-        <section className="m-shelf" aria-hidden="true">
-          <div className="m-book-row">
-            {SHELF_BOOKS.map((b, i) => (
-              <div
-                key={i}
-                className={`m-slot ${b.lean ? "lean" : ""}`}
-                tabIndex={0}
-              >
-                <div className="m-book" style={{ ["--c" as string]: b.color }}>
-                  <div className="face-back" />
-                  <div className="face-pages" />
-                  <div className="face-spine">{b.title}</div>
-                  <div className="face-front">
-                    {b.title}
-                    <small>{b.sub}</small>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="m-plank" />
-
-          {/* Opening book animation on verification success */}
-          <div
-            className={`m-open ${state === "verified" ? "on" : ""} ${
-              bookSpread ? "spread" : ""
-            }`}
-          >
-            <div className="m-ob">
-              <div className="m-ob-page">
-                <p>
-                  Welcome in. Your account is ready, and the first shelf is
-                  waiting for you.
-                </p>
-              </div>
-              <div className="m-ob-cover">
-                <div className="m-ob-out">Smart Prep Station</div>
-                <div className="m-ob-in">
-                  <span>
-                    <i>S</i>Ex libris
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Right: 6-Digit Verification Panel */}
-        <section className="w-full max-w-[440px]">
+        {/* Centered 6-digit verification panel */}
+        <section className="m-verify-panel w-full max-w-[550px]">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -319,6 +260,9 @@ function VerifyEmailContent() {
             >
               <svg className="m-orbit-ring" viewBox="-80 -80 160 160" aria-hidden="true">
                 <circle r="72" />
+              </svg>
+              <svg className="m-tick" viewBox="-60 -50 120 100" aria-hidden="true">
+                <path d="M-44 2 L-14 32 L46 -30" pathLength={1} />
               </svg>
               <span className="m-orbit-hub" aria-hidden="true" />
               {digits.map((digit, idx) => (
@@ -393,11 +337,6 @@ function VerifyEmailContent() {
                       </button>
                     </>
                   )}
-                  <br />
-                  Wrong address?{" "}
-                  <Link href="/register" className="m-link">
-                    Change email
-                  </Link>
                 </p>
               </>
             ) : (
@@ -409,9 +348,17 @@ function VerifyEmailContent() {
                 >
                   You&apos;re in. Welcome to the shop.
                 </p>
-                <Link href="/login?verified=true" className="m-btn mt-3">
+                <button
+                  type="button"
+                  className="m-btn mt-3"
+                  onClick={() =>
+                    flipTo(stageRef.current, () =>
+                      router.push("/login?verified=true")
+                    )
+                  }
+                >
                   Continue to sign in
-                </Link>
+                </button>
               </div>
             )}
           </form>

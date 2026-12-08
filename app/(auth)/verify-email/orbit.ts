@@ -3,6 +3,8 @@
 
 const RADIUS = 72;
 const SCALE = 0.68;
+// Six points along the tick, matching the SVG path in the page
+const TICK = [[-44, 2], [-29, 17], [-14, 32], [6, 11.3], [26, -9.3], [46, -30]];
 
 export function startOrbit(row: HTMLDivElement | null) {
   const slots = row ? Array.from(row.querySelectorAll("input")) : [];
@@ -28,7 +30,8 @@ export function startOrbit(row: HTMLDivElement | null) {
     const rx = RADIUS * Math.cos(angle);
     const ry = RADIUS * Math.sin(angle);
     const at = (deg: number) => `rotate(${deg}deg) ${place(rx, ry, SCALE)}`;
-    return { slot, at, hub: `rotate(0deg) ${place(0, 0, 0.15)}` };
+    const [tx, ty] = TICK[i];
+    return { slot, at, tick: `rotate(0deg) ${place(tx, ty, 0.14)}` };
   });
 
   const gather = paths.map(({ slot, at }) =>
@@ -59,16 +62,36 @@ export function startOrbit(row: HTMLDivElement | null) {
       spins.forEach((a) => a.cancel());
       row.classList.add(ok ? "ok" : "bad");
 
-      const end = paths.map(({ slot, at, hub }) =>
+      const end = paths.map(({ slot, at, tick }) =>
         slot.animate(
           ok
-            ? [{ transform: at(0), opacity: 1 }, { transform: hub, opacity: 0 }]
+            ? [
+                { transform: at(0) },
+                {
+                  transform: tick,
+                  background: "#111",
+                  borderColor: "#111",
+                  color: "transparent",
+                  borderRadius: "50%",
+                },
+              ]
             : [{ transform: at(0) }, { transform: "rotate(0deg) translate(0px, 0px) scale(1)" }],
-          { duration: 420, easing: "cubic-bezier(0.6, 0, 0.2, 1)", fill: "forwards" }
+          { duration: ok ? 650 : 420, easing: "cubic-bezier(0.6, 0, 0.2, 1)", fill: "forwards" }
         )
       );
       await Promise.all(end.map((a) => a.finished));
       row.classList.remove("orbiting");
+
+      if (ok) {
+        // The dots melt into the stroke as it draws
+        slots.forEach((s) =>
+          s.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 350,
+            delay: 250,
+            fill: "forwards",
+          })
+        );
+      }
 
       if (!ok) {
         [...gather, ...end].forEach((a) => a.cancel());

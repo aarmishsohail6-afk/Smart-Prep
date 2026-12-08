@@ -1252,3 +1252,43 @@ body:has(.auth-marginalia)::-webkit-scrollbar-thumb:hover {
 .auth-marginalia .m-code.ok .m-orbit-hub { background: #2f6b5e; width: 18px; height: 18px; }
 .auth-marginalia .m-code.ok input { opacity: 0; }
 .auth-marginalia .m-code.bad input { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
+
+/* Centered verify panel */
+.auth-marginalia .m-stage.is-verify {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.auth-marginalia .m-verify-panel { text-align: center; margin-inline: auto; }
+
+/* Success tick */
+.auth-marginalia .m-code.ok { margin: 30px 0; }
+.auth-marginalia .m-code.ok .m-orbit-hub,
+.auth-marginalia .m-code.ok .m-orbit-ring { opacity: 0; }
+.auth-marginalia .m-code input { transition-property: box-shadow, border-color; }
+.auth-marginalia .m-tick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120px;
+  height: 100px;
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: #111;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.auth-marginalia .m-tick path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.auth-marginalia .m-code.ok .m-tick { opacity: 1; }
+.auth-marginalia .m-code.ok .m-tick path {
+  animation: m-tick-draw 0.6s 0.1s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+@keyframes m-tick-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-marginalia .m-code.ok input { opacity: 0; }
+  .auth-marginalia .m-code.ok .m-tick path { animation: none; stroke-dashoffset: 0; }
+}
