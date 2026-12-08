@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 import SiteHeader from "@/components/layout/SiteHeader";
+import { closeBookTo } from "./bookClose";
 import { evaluatePassword, generateStrongPassword } from "@/lib/password";
 import "@/app/(auth)/auth-marginalia.css";
 
@@ -26,6 +27,7 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
 
   const loginBoxRef = useRef<HTMLFormElement>(null);
   const registerBoxRef = useRef<HTMLFormElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   // Sync inert so off-screen panel elements are skipped by Tab / screen readers
   useEffect(() => {
@@ -150,12 +152,12 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
       if (result?.ok) {
         const sessionRes = await fetch("/api/auth/session");
         const session = await sessionRes.json();
-        if (session?.user?.role === "ADMIN") {
-          router.push("/admin");
-        } else {
-          router.push(callbackUrl);
-        }
-        router.refresh();
+        const dest = session?.user?.role === "ADMIN" ? "/admin" : callbackUrl;
+        // The login page closes like a book, then the destination shows behind it
+        closeBookTo(stageRef.current, () => {
+          router.push(dest);
+          router.refresh();
+        });
       }
     } catch {
       setLoginError("Something went wrong. Please try again.");
@@ -218,7 +220,7 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
   };
 
   return (
-    <div className="auth-marginalia">
+    <div className="auth-marginalia" ref={stageRef}>
       <SiteHeader withPortals />
 
       <main className="m-stage is-split">
