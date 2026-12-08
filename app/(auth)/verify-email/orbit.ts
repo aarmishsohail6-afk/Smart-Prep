@@ -2,7 +2,7 @@
 // while the code is checked, then collapse (correct) or return (wrong).
 
 const RADIUS = 72;
-const SCALE = 0.68;
+const SCALE = 0.5; // taller tiles need to shrink more to sit evenly on the ring
 // Six points along the tick, matching the SVG path in the page
 const TICK = [[-44, 2], [-29, 17], [-14, 32], [6, 11.3], [26, -9.3], [46, -30]];
 

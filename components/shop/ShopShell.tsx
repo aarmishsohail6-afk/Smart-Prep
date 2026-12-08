@@ -1,8 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import AnnouncementBar from "@/components/layout/AnnouncementBar";
-import Header from "@/components/layout/Header";
+import SiteHeader from "@/components/layout/SiteHeader";
 import Footer from "@/components/layout/Footer";
 import {
   BookshopAnnouncement,
@@ -73,8 +72,7 @@ export default function ShopShell({ children, portals }: ShopShellProps) {
 
   return (
     <div className="bg-[#161A35] min-h-screen">
-      <AnnouncementBar />
-      <Header />
+      <SiteHeader />
       <main className="bg-[#161A35]">{children}</main>
       <Footer />
       {portals}

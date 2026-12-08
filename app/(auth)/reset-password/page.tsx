@@ -7,7 +7,7 @@ import { z } from "zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, CheckCircle2, XCircle } from "lucide-react";
-import MarginaliaNav from "@/components/auth/MarginaliaNav";
+import SiteHeader from "@/components/layout/SiteHeader";
 import "@/app/(auth)/auth-marginalia.css";
 
 const schema = z
@@ -44,7 +44,7 @@ function ResetPasswordContent() {
   if (!token) {
     return (
       <div className="auth-marginalia">
-        <MarginaliaNav />
+        <SiteHeader withPortals />
         <main className="m-stage is-split">
           <div
             className="w-full max-w-[440px] p-8 sm:p-10 rounded-[22px] text-center"
@@ -103,7 +103,7 @@ function ResetPasswordContent() {
 
   return (
     <div className="auth-marginalia">
-      <MarginaliaNav />
+      <SiteHeader withPortals />
       <main className="m-stage is-split">
         <div
           className="w-full max-w-[460px] p-8 sm:p-10 rounded-[22px]"

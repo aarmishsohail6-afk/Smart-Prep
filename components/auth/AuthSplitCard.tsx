@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
-import MarginaliaNav from "@/components/auth/MarginaliaNav";
+import SiteHeader from "@/components/layout/SiteHeader";
 import { evaluatePassword, generateStrongPassword } from "@/lib/password";
 import "@/app/(auth)/auth-marginalia.css";
 
@@ -219,7 +219,7 @@ export default function AuthSplitCard({ initialMode }: AuthSplitCardProps) {
 
   return (
     <div className="auth-marginalia">
-      <MarginaliaNav onAccountClick={() => switchMode("login")} />
+      <SiteHeader withPortals />
 
       <main className="m-stage is-split">
         <div className={`auth-card ${isRegister ? "active" : ""}`}>

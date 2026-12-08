@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import MarginaliaNav from "@/components/auth/MarginaliaNav";
+import SiteHeader from "@/components/layout/SiteHeader";
 import "@/app/(auth)/auth-marginalia.css";
 import { startOrbit } from "./orbit";
 import { flipTo } from "./pageFlip";
@@ -214,7 +214,7 @@ function VerifyEmailContent() {
 
   return (
     <div className="auth-marginalia" ref={stageRef}>
-      <MarginaliaNav />
+      <SiteHeader withPortals />
 
       <main className="m-stage is-verify">
         {/* Centered 6-digit verification panel */}

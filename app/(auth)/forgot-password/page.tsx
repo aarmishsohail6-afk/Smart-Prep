@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
 import { Loader2, ArrowLeft, CheckCircle2 } from "lucide-react";
-import MarginaliaNav from "@/components/auth/MarginaliaNav";
+import SiteHeader from "@/components/layout/SiteHeader";
 import "@/app/(auth)/auth-marginalia.css";
 
 const schema = z.object({
@@ -56,7 +56,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="auth-marginalia">
-      <MarginaliaNav />
+      <SiteHeader withPortals />
 
       <main className="m-stage is-split">
         <div
