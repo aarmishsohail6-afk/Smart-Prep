@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import SiteHeader from "@/components/layout/SiteHeader";
 import "@/app/(auth)/auth-marginalia.css";
 import { startOrbit } from "./orbit";
-import { flipTo } from "./pageFlip";
+import { peelTo } from "./peel";
 
 type VerifyState = "idle" | "submitting" | "verified" | "error";
 
@@ -35,6 +35,7 @@ function VerifyEmailContent() {
   const stageRef = useRef<HTMLDivElement>(null);
 
   const triggerVerifiedCelebration = useCallback(() => {
+    setResendNotice("");
     setState("verified");
   }, []);
 
@@ -291,7 +292,7 @@ function VerifyEmailContent() {
               </p>
             )}
 
-            {resendNotice && (
+            {resendNotice && state !== "verified" && (
               <p
                 className="text-xs mb-3"
                 style={{ color: "var(--accent)" }}
@@ -352,9 +353,11 @@ function VerifyEmailContent() {
                   type="button"
                   className="m-btn mt-3"
                   onClick={() =>
-                    flipTo(stageRef.current, () =>
-                      router.push("/login?verified=true")
-                    )
+                    stageRef.current
+                      ? peelTo(stageRef.current, () =>
+                          router.push("/login?verified=true")
+                        )
+                      : router.push("/login?verified=true")
                   }
                 >
                   Continue to sign in
