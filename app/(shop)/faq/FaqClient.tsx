@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Truck, RotateCcw, CreditCard, BookOpen } from "lucide-react";
+import "@/app/(shop)/marginalia-pages.css";
 
 const FAQ_SECTIONS = [
   {
@@ -82,24 +83,15 @@ function AccordionItem({ q, a }: { q: string; a: string }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="border-b border-[rgba(201,198,214,0.14)] last:border-b-0">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between py-4 text-left"
-      >
-        <span className="text-[#C9C6D6] font-medium text-sm pr-4">{q}</span>
-        <ChevronDown
-          className={`w-4 h-4 text-[#C9C6D6] shrink-0 transition-transform duration-300 ${
-            isOpen ? "rotate-180" : ""
-          }`}
-        />
+    <div className={`sp-acc-item ${isOpen ? "open" : ""}`}>
+      <button type="button" onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen}>
+        <span>{q}</span>
+        <ChevronDown className="w-4 h-4" />
       </button>
-      <div
-        className={`overflow-hidden transition-all duration-300 ${
-          isOpen ? "max-h-40 pb-4" : "max-h-0"
-        }`}
-      >
-        <p className="text-[#C9C6D6] text-sm leading-relaxed">{a}</p>
+      <div className="sp-acc-body">
+        <div>
+          <p>{a}</p>
+        </div>
       </div>
     </div>
   );
@@ -107,35 +99,30 @@ function AccordionItem({ q, a }: { q: string; a: string }) {
 
 export default function FAQPage() {
   return (
-    <div className="min-h-screen bg-[#161A35]">
-      <div className="max-w-3xl mx-auto px-4 py-16">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-[#C9C6D6] mb-3">
-            Frequently Asked Questions
-          </h1>
-          <p className="text-[#C9C6D6]">
-            Find answers to common questions about shopping with SmartPrep Station.
-          </p>
-        </div>
+    <div className="sp-page narrow">
+      <p className="sp-eyebrow">Questions, answered</p>
+      <h1 className="sp-h1">
+        Frequently asked <em>questions</em>.
+      </h1>
+      <p className="sp-lead">
+        Find answers to common questions about shopping with SmartPrep Station.
+      </p>
 
-        <div className="space-y-8">
-          {FAQ_SECTIONS.map(({ category, icon: Icon, items }) => (
-            <div key={category}>
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-8 h-8 bg-[#C8FF1F]/10 rounded-lg flex items-center justify-center">
-                  <Icon className="w-4 h-4 text-[#C8FF1F]" />
-                </div>
-                <h2 className="text-[#C9C6D6] font-bold text-lg">{category}</h2>
-              </div>
-              <div className="bg-[#1D2244] border border-[rgba(201,198,214,0.14)] rounded-2xl px-5">
-                {items.map((item) => (
-                  <AccordionItem key={item.q} q={item.q} a={item.a} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {FAQ_SECTIONS.map(({ category, icon: Icon, items }) => (
+        <section key={category} className="sp-faq-group">
+          <div className="sp-faq-head">
+            <span className="ico">
+              <Icon className="w-4 h-4" strokeWidth={1.6} />
+            </span>
+            <h2>{category}</h2>
+          </div>
+          <div className="sp-card sp-acc">
+            {items.map((item) => (
+              <AccordionItem key={item.q} q={item.q} a={item.a} />
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
-}
+}
