@@ -166,9 +166,6 @@ export default function SearchModal() {
               </button>
             </div>
           </div>
-          <div className="sm-hint">
-            <kbd>Enter</kbd> to search <kbd>Esc</kbd> to close
-          </div>
         </form>
 
         <div className="sm-list">
