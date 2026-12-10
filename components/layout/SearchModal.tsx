@@ -3,10 +3,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useUIStore } from "@/store/ui";
 import { useRouter } from "next/navigation";
-import { Search, X, Loader2, Clock, ArrowRight, TrendingUp } from "lucide-react";
+import { Search, X, Loader2, Clock, ArrowRight } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatPrice, highlightMatch } from "@/lib/utils";
 import Link from "next/link";
+import "./search-modal.css";
 
 interface SearchResult {
   id: string;
@@ -24,7 +25,7 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((part, i) =>
         part.isMatch ? (
-          <span key={i} className="text-[#C8FF1F] font-semibold">
+          <span key={i} className="sm-hl">
             {part.text}
           </span>
         ) : (
@@ -61,6 +62,13 @@ export default function SearchModal() {
       }, 300);
     }
   }, [isSearchOpen]);
+
+  useEffect(() => {
+    if (!isSearchOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeSearch();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isSearchOpen, closeSearch]);
 
   useEffect(() => {
     if (debouncedQuery.length < 2) {
@@ -110,42 +118,32 @@ export default function SearchModal() {
     localStorage.setItem("recentSearches", JSON.stringify(updated));
   }
 
-  const showDropdown = isSearchOpen && (query || recentSearches.length > 0 );
+  const hasQuery = query.trim().length > 0;
 
   return (
-    <div 
-      className={`fixed inset-0 z-[100] flex flex-col items-center px-4 transition-all duration-500 ${
-        isSearchOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-      }`}
+    <div
+      className={`sm-root ${isSearchOpen ? "open" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Search the storefront"
+      aria-hidden={!isSearchOpen}
     >
-      <div
-        className={`absolute inset-0 bg-[#161A35]/85 backdrop-blur-sm transition-opacity duration-500 ${
-          isSearchOpen ? "opacity-100" : "opacity-0"
-        }`}
-        onClick={closeSearch}
-      />
+      <div className="sm-scrim" onClick={closeSearch} />
 
-      <button 
-        onClick={closeSearch}
-        className={`absolute top-4 right-4 md:top-8 md:right-8 w-10 h-10 md:w-12 md:h-12 bg-[#1D2244] rounded-full flex items-center justify-center hover:scale-105 transition-all shadow-lg z-[110] ${
-          isSearchOpen ? "scale-100 opacity-100 delay-200" : "scale-75 opacity-0"
-        }`}
-      >
-        <X className="w-6 h-6 text-[#161A35]" strokeWidth={2.5} />
-      </button>
+      <div className="sm-card">
+        <span className="sm-ribbon" aria-hidden="true" />
+        <button type="button" className="sm-close" onClick={closeSearch} aria-label="Close search">
+          <X size={18} strokeWidth={2} />
+        </button>
 
-      <div 
-        className={`relative z-10 w-full max-w-2xl flex flex-col items-center text-center mt-16 md:mt-32 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isSearchOpen ? "translate-y-0" : "-translate-y-24"
-        }`}
-      >
-        <h2 className="text-[#C9C6D6] font-medium text-2xl md:text-3xl mb-6">
-          Search Storefront
+        <div className="sm-eyebrow">The Catalogue</div>
+        <h2 className="sm-title">
+          What are you <em>looking for?</em>
         </h2>
-        
-        <form onSubmit={handleSearch} className="w-full">
-          <div className="relative flex items-center">
-            <Search className="absolute left-4 md:left-5 w-5 h-5 text-[#9995AD]" strokeWidth={1.75} />
+
+        <form onSubmit={handleSearch}>
+          <div className="sm-field">
+            <Search className="lead" size={19} strokeWidth={1.75} />
             <input
               ref={inputRef}
               id="global-search-input"
@@ -153,128 +151,97 @@ export default function SearchModal() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search study materials and products"
-              className={`w-full h-12 md:h-14 bg-[#161A35] rounded-xl pl-12 md:pl-14 pr-20 text-base text-[#C9C6D6] outline-none border-2 transition-colors ${
-                query ? "border-[#C8FF1F]" : "border-transparent focus:border-[#C8FF1F]"
-              }`}
+              className="sm-input"
+              autoComplete="off"
             />
-            {query && !isLoading && (
-              <button
-                type="button"
-                onClick={handleClear}
-                aria-label="Clear search"
-                className="absolute right-4 text-xs font-medium text-[#9995AD] hover:text-[#C8FF1F] px-2 py-1 rounded"
-              >
-                Clear
+            <div className="sm-tools">
+              {isLoading && <Loader2 className="sm-spin" size={18} />}
+              {hasQuery && !isLoading && (
+                <button type="button" className="sm-clear" onClick={handleClear} aria-label="Clear search">
+                  Clear
+                </button>
+              )}
+              <button type="submit" className="sm-go" aria-label="Search">
+                <ArrowRight size={18} strokeWidth={2} />
               </button>
-            )}
-            {isLoading && (
-              <Loader2 className="absolute right-5 w-5 h-5 text-[#9995AD] animate-spin" />
-            )}
+            </div>
           </div>
-          
-          <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
-            <button 
-              type="submit"
-              className="bg-[#C8FF1F] hover:bg-[#B4EA10] text-[#161A35] font-semibold py-2.5 px-7 rounded-lg transition-colors active:scale-[0.97]"
-            >
-              Search
-            </button>
+          <div className="sm-hint">
+            <kbd>Enter</kbd> to search <kbd>Esc</kbd> to close
           </div>
         </form>
 
-        <div 
-          className={`w-full mt-8 transition-all duration-500 ease-out ${
-            showDropdown ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4 pointer-events-none hidden"
-          }`}
-        >
-          <div className="max-h-[45vh] overflow-y-auto w-full max-w-xl mx-auto text-left">
-            {results.length > 0 && (
-              <div>
-                <p className="text-[#9995AD] text-xs px-5 py-3 border-b border-[#C9C6D6]/20 uppercase tracking-wider font-bold">
-                  Products
-                </p>
-                {results.map((result) => (
-                  <Link
-                    key={result.id}
-                    href={`/products/${result.slug}`}
-                    onClick={() => handleResultClick(result)}
-                    className="flex items-center gap-3 px-5 py-3 hover:bg-[#1D2244]/10 rounded-xl transition-colors"
-                  >
-                    <div className="w-12 h-12 bg-[#1D2244]/10 rounded-lg overflow-hidden shrink-0">
-                      {result.media[0] && (
-                        <img
-                          src={result.media[0].url}
-                          alt={result.name}
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[#C9C6D6] text-sm font-medium truncate">
-                        <HighlightedText text={result.name} query={debouncedQuery} />
-                      </p>
-                      <div className="flex items-center gap-2">
-                        {result.category && (
-                          <span className="text-[#9995AD] text-xs">
-                            {result.category.name}
-                          </span>
-                        )}
-                        <span className="text-[#C8FF1F] text-xs font-bold">
-                          {formatPrice(result.salePrice || result.regularPrice)}
-                        </span>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-[#C9C6D6]/50 shrink-0" />
-                  </Link>
-                ))}
-                {query && (
-                  <button
-                    onClick={handleSearch}
-                    className="w-full flex items-center justify-center gap-2 px-5 py-4 text-[#C8FF1F] hover:bg-[#1D2244]/10 rounded-xl transition-colors text-sm font-medium mt-2"
-                  >
-                    <Search className="w-4 h-4" />
-                    See all results for "{query}"
-                  </button>
-                )}
-              </div>
-            )}
-
-            {!query && recentSearches.length > 0 && (
-              <div className="mb-6">
-                <p className="text-[#C9C6D6]/70 text-xs px-2 py-2 border-b border-[#C9C6D6]/10 uppercase tracking-widest font-bold mb-2">
-                  Recent Searches
-                </p>
-                {recentSearches.map((search) => (
-                  <div key={search} className="w-full flex items-center justify-between px-2 py-3 hover:bg-[#1D2244]/10 rounded-xl transition-colors group">
-                    <button
-                      onClick={() => setQuery(search)}
-                      className="flex-1 flex items-center gap-3 text-left"
-                    >
-                      <Clock className="w-4 h-4 text-[#C9C6D6]/40 group-hover:text-[#C8FF1F]" />
-                      <span className="text-[#C9C6D6] text-sm">{search}</span>
-                    </button>
-                    <button
-                      onClick={(e) => handleRemoveRecentSearch(e, search)}
-                      className="p-1 hover:bg-[#1D2244]/20 rounded-full text-[#C9C6D6]/40 hover:text-[#C9C6D6] transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+        <div className="sm-list">
+          {results.length > 0 && (
+            <div>
+              <p className="sm-cap">Products</p>
+              {results.map((result, i) => (
+                <Link
+                  key={result.id}
+                  href={`/products/${result.slug}`}
+                  onClick={() => handleResultClick(result)}
+                  className="sm-row"
+                  style={{ "--i": i } as React.CSSProperties}
+                >
+                  <div className="sm-thumb">
+                    {result.media[0] && <img src={result.media[0].url} alt={result.name} />}
                   </div>
-                ))}
-              </div>
-            )}
+                  <div className="txt">
+                    <p className="sm-name">
+                      <HighlightedText text={result.name} query={debouncedQuery} />
+                    </p>
+                    <div className="sm-meta">
+                      {result.category && <span>{result.category.name}</span>}
+                      <span className="sm-price">{formatPrice(result.salePrice || result.regularPrice)}</span>
+                    </div>
+                  </div>
+                  <ArrowRight className="arrow" size={17} />
+                </Link>
+              ))}
+              {hasQuery && (
+                <button type="button" className="sm-all" onClick={handleSearch}>
+                  <Search size={15} />
+                  See all results for &ldquo;{query}&rdquo;
+                </button>
+              )}
+            </div>
+          )}
 
-            {query.length >= 2 && results.length === 0 && !isLoading && (
-              <div className="px-5 py-10 text-center">
-                <p className="text-[#C9C6D6] text-lg">No products found for "{query}"</p>
-                <p className="text-[#C9C6D6]/60 text-sm mt-2">
-                  Try different keywords
-                </p>
-              </div>
-            )}
-          </div>
+          {!hasQuery && recentSearches.length > 0 && (
+            <div>
+              <p className="sm-cap">Recently turned to</p>
+              {recentSearches.map((search, i) => (
+                <div
+                  key={search}
+                  className="sm-row"
+                  style={{ "--i": i } as React.CSSProperties}
+                  onClick={() => setQuery(search)}
+                >
+                  <Clock className="ico" size={16} />
+                  <span className="txt">{search}</span>
+                  <button
+                    type="button"
+                    className="rm"
+                    onClick={(e) => handleRemoveRecentSearch(e, search)}
+                    aria-label={`Remove ${search}`}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {query.length >= 2 && results.length === 0 && !isLoading && (
+            <div className="sm-empty">
+              <p>
+                Nothing filed under <em>&ldquo;{query}&rdquo;</em>
+              </p>
+              <small>Try a different keyword or a shorter word.</small>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
-}
+}
