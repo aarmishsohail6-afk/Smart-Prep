@@ -7,7 +7,7 @@ interface MountOpts {
   canvas: HTMLCanvasElement;
   stage: HTMLElement;
   items: SceneItem[];
-  mode: "shelf" | "spin";
+  mode: "shelf" | "spin" | "card";
   onPick?: (index: number) => void;
   onHover?: (index: number) => void;
 }
