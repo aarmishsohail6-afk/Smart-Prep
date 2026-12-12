@@ -165,6 +165,15 @@ export async function mountBooks(o: MountOpts): Promise<() => void> {
       groups[0].position.set(0, 0, 0);
       groups[0].rotation.y = rad(ang);
       groups[0].scale.setScalar(BH / hgt);
+    } else if (mode === "card") {
+      // one book on a catalogue card: angled cover, turns to face you on hover
+      const goal = target === 0 ? 1 : 0;
+      hov[0] = reduced ? goal : hov[0] + (goal - hov[0]) * (1 - Math.exp(-dt * 4.5));
+      const e = hov[0];
+      const BH = H / 1.2;
+      groups[0].position.set(0, e * 0.03 * BH, e * 0.2 * BH);
+      groups[0].rotation.set(0, rad(-28 + 20 * e), 0);
+      groups[0].scale.setScalar(BH / hgt);  
     } else {
       const BH = clamp(H / 1.45, 140, 240);
       const step = BH * 0.26;
