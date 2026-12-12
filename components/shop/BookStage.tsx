@@ -5,7 +5,7 @@ import { mountBooks, type SceneItem } from "@/components/shop/bookScene";
 
 interface BookStageProps {
   items: SceneItem[];
-  mode: "shelf" | "spin";
+mode: "shelf" | "spin" | "card";  
   labels?: string[];
   onPick?: (index: number) => void;
   className?: string;
